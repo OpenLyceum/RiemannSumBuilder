@@ -15,6 +15,32 @@ const square = (x: number) => evaluate("square", x);
 const line = (x: number) => evaluate("line", x);
 
 describe("Riemann sums", () => {
+  it("keeps a dense partition ordered when either border limit is selected", () => {
+    const model = new RiemannSumBuilderModel("build");
+    model.setUniform(64);
+    model.moveBound(1, 0.2);
+    model.moveBorder(1, 1);
+    expect(model.partition[1]).toBeCloseTo(0.0046875, 12);
+    expect(model.partition[2]).toBeCloseTo(0.00625, 12);
+    model.moveBorder(1, -1);
+    expect(model.partition[1]).toBeCloseTo(0.0015625, 12);
+    expect(model.partition).toHaveLength(65);
+    model.dispose();
+  });
+
+  it("samples actual Darboux extrema, including cusps of the absolute value and spline overshoot", () => {
+    const model = new RiemannSumBuilderModel("build");
+    model.integrand.value = "sine";
+    expect(sum(model.f, "upper", [0, 3], model.extrema)).toBe(3);
+    model.absolute.value = true;
+    expect(sum(model.f, "lower", [2, 4], model.extrema)).toBeCloseTo(0, 12);
+    model.absolute.value = false;
+    model.integrand.value = "custom";
+    model.knots.value = [4.3, 4.3, -1.2, 4.3, 4.3];
+    expect(sum(model.f, "upper", [0, 0.5], model.extrema)).toBeGreaterThan(2.59);
+    model.dispose();
+  });
+
   it("uses the chosen sample rule on the same intervals", () => {
     const expected = [1, 5, 2.5, 3, 8 / 3, 5, 1];
     for (const [i, method] of methods.entries()) {

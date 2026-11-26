@@ -110,7 +110,7 @@ export class RiemannSumBuilderView extends LessonView {
       const label = model.absolute.value ? strings.exactTotalStringProperty : strings.exactStringProperty;
       return `${label.value}  ${format(model.exact, 6)}`;
     });
-    const estimate = (method: Method) => sum(model.f, method, model.partition);
+    const estimate = (method: Method) => sum(model.f, method, model.partition, model.extrema);
     const comparison = (method: Method) => {
       const value = estimate(method);
       if (build) {
@@ -136,9 +136,9 @@ export class RiemannSumBuilderView extends LessonView {
       playDescription: summary.playAreaStringProperty,
       controlDescription: summary.controlAreaStringProperty,
       details: computed(
-        [...dependencies, formula],
+        [...dependencies, formula, exact],
         () =>
-          `${formula.value.replace(/<[^>]+>/g, "")}. ${bounds.value}. ${count.value}. ${build ? selected.value : exact.value}. ${shownMethods.map(comparison).join(". ")}`,
+          `${formula.value.replace(/<[^>]+>/g, "")}. ${bounds.value}. ${count.value}. ${exact.value}. ${build ? `${selected.value}. ` : ""}${shownMethods.map(comparison).join(". ")}`,
       ),
     });
 
@@ -218,7 +218,7 @@ export class RiemannSumBuilderView extends LessonView {
         merge.enabled = edges.length > 2;
         prev.enabled = i > 0;
         next.enabled = i < edges.length - 2;
-        split.enabled = model.canSplit && edges.length - 1 < maximumCount;
+        split.enabled = model.canSplit;
         borderSlider.visible = merge.enabled;
       });
       borderProperty.lazyLink((x) => {
@@ -274,7 +274,8 @@ export class RiemannSumBuilderView extends LessonView {
         const f = model.f;
         const edges = model.partition;
         const method = model.method.value;
-        const terms = edges.slice(1).map((b, i) => sum(f, method, [edges[i] ?? 0, b]));
+        const extrema = model.extrema;
+        const terms = edges.slice(1).map((b, i) => sum(f, method, [edges[i] ?? 0, b], extrema));
         const shown =
           terms.length <= 5
             ? terms.map((term) => format(term, 3))
@@ -354,11 +355,15 @@ export class RiemannSumBuilderView extends LessonView {
           },
         }),
       );
-      this.knotHandles = knotXs.map((x, index) =>
-        this.plot.handle({
+      this.knotHandles = knotXs.map((x, index) => {
+        let dragSign = 1;
+        return this.plot.handle({
           fill: Colors.tertiaryColorProperty,
           cursor: "ns-resize",
-          drag: (_x, y) => model.moveKnot(index, this.plot.modelY(y)),
+          start: () => {
+            dragSign = model.absolute.value && (model.knots.value[index] ?? 0) < 0 ? -1 : 1;
+          },
+          drag: (_x, y) => model.moveKnot(index, dragSign * this.plot.modelY(y)),
           readout: () => `f(${format(x)}) = ${format(model.knots.value[index] ?? 0)}`,
           keyboard: {
             name: computed(
@@ -368,8 +373,8 @@ export class RiemannSumBuilderView extends LessonView {
             direction: "upDown",
             step: (_dx, dy) => model.moveKnot(index, (model.knots.value[index] ?? 0) + dy * KNOT_KEY_STEP),
           },
-        }),
-      );
+        });
+      });
     } else {
       // The grip glides with the pointer while the dashed line marks the
       // count it will snap to on release.
@@ -408,30 +413,44 @@ export class RiemannSumBuilderView extends LessonView {
   /** Convergence challenge: a prompt, a check button, and the verdict. */
   private challengeControls(model: RiemannSumBuilderModel): Node[] {
     const strings = StringManager.getInstance().getLessonStrings();
-    const check = button(strings.checkStringProperty, () => model.checkChallenge());
+    const prompt = computed(
+      [
+        model.challenge,
+        strings.challengePromptStringProperty,
+        ...convergenceMethods.map((method) => strings[`${method}StringProperty`]),
+      ],
+      () => {
+        const challenge = model.challenge.value;
+        return challenge
+          ? StringUtils.fillIn(strings.challengePromptStringProperty.value, {
+              method: strings[`${challenge.method}StringProperty`].value,
+              tolerance: format(challenge.tolerance, 3),
+            })
+          : "";
+      },
+    );
+    const verdict = computed(
+      [model.verdict, strings.correctStringProperty, strings.tooFewStringProperty, strings.tooManyStringProperty],
+      () => (model.verdict.value ? strings[`${model.verdict.value}StringProperty`].value : ""),
+    );
+    const newChallenge = button(strings.newChallengeStringProperty, () => {
+      model.newChallenge();
+      newChallenge.addAccessibleResponse(prompt.value);
+    });
+    const check = button(strings.checkStringProperty, () => {
+      model.checkChallenge();
+      check.addAccessibleResponse(verdict.value);
+    });
     model.challenge.link((challenge) => {
       check.enabled = challenge !== null;
     });
-    const prompt = computed([model.challenge, strings.challengePromptStringProperty], () => {
-      const challenge = model.challenge.value;
-      return challenge
-        ? StringUtils.fillIn(strings.challengePromptStringProperty.value, {
-            method: strings[`${challenge.method}StringProperty`].value,
-            tolerance: format(challenge.tolerance, 3),
-          })
-        : "";
-    });
-    const verdict = computed([model.verdict], () =>
-      model.verdict.value ? strings[`${model.verdict.value}StringProperty`].value : "",
-    );
-    return [
-      row(
-        button(strings.newChallengeStringProperty, () => model.newChallenge()),
-        check,
-      ),
-      text(prompt, 14),
-      text(verdict, 15, 298, true),
-    ];
+    const promptText = text(prompt, 14);
+    promptText.tagName = "p";
+    promptText.innerContent = prompt;
+    const verdictText = text(verdict, 15, 298, true);
+    verdictText.tagName = "p";
+    verdictText.innerContent = verdict;
+    return [row(newChallenge, check), promptText, verdictText];
   }
 
   // Pointer-only grips. The border slider and the double/halve buttons own the keyboard path.
@@ -516,14 +535,18 @@ export class RiemannSumBuilderView extends LessonView {
     const custom = model.integrand.value === "custom";
     const [low, high] = model.view;
     const pad = (high - low) * 0.04;
-    const samples = Array.from({ length: 241 }, (_, i): Point => {
-      const x = low + ((high - low) * i) / 240;
-      return [x, f(x)];
-    });
-    let [ymin, ymax] = custom
-      ? [knotRange.min - 0.15, knotRange.max + 0.2]
-      : samples.reduce(([lo, hi], [, y]) => [Math.min(lo, y), Math.max(hi, y)], [0, 0]);
-    if (!custom) {
+    const extrema = model.extrema;
+    const samples = [
+      ...Array.from({ length: 241 }, (_, i) => low + ((high - low) * i) / 240),
+      ...extrema.filter((x) => low < x && x < high),
+    ]
+      .sort((left, right) => left - right)
+      .map((x): Point => [x, f(x)]);
+    let [ymin, ymax] = samples.reduce(([lo, hi], [, y]) => [Math.min(lo, y), Math.max(hi, y)], [0, 0]);
+    if (custom) {
+      ymin = Math.min(knotRange.min, ymin) - 0.15;
+      ymax = Math.max(knotRange.max, ymax) + 0.2;
+    } else {
       const span = Math.max(0.5, ymax - ymin);
       ymin -= span * 0.1;
       ymax += span * 0.1;
@@ -557,7 +580,7 @@ export class RiemannSumBuilderView extends LessonView {
         plot.point(middle, fm, stroke, false, 3);
         plot.point(right, fb, stroke, false, 3);
       } else {
-        const x = sample(method, left, right, f);
+        const x = sample(method, left, right, f, extrema);
         const y = f(x);
         tops = [
           [left, y],
@@ -588,7 +611,8 @@ export class RiemannSumBuilderView extends LessonView {
       handle.visible = handle.visible && !custom;
     });
     this.knotHandles.forEach((handle, i) => {
-      handle.place(plot.plotX(knotXs[i] ?? 0), plot.plotY(model.knots.value[i] ?? 0));
+      const x = knotXs[i] ?? 0;
+      handle.place(plot.plotX(x), plot.plotY(f(x)));
       handle.visible = handle.visible && custom;
     });
   }

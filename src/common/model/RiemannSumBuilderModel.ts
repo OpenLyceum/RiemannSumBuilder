@@ -32,6 +32,8 @@ export type FunctionEntry = {
   readonly name: string;
   readonly f: (x: number) => number;
   readonly F: (x: number) => number;
+  /** Stationary points and zeroes in the view, including the cusps of |f|. */
+  readonly extrema: readonly number[];
   readonly bounds: readonly [number, number];
   readonly view: readonly [number, number];
 };
@@ -43,6 +45,7 @@ export const library: Readonly<Record<Exclude<Integrand, "custom">, FunctionEntr
     name: "x squared",
     f: (x) => x * x,
     F: (x) => x ** 3 / 3,
+    extrema: [0],
     bounds: [0, 2],
     view: [-0.5, 2.5],
   },
@@ -52,6 +55,7 @@ export const library: Readonly<Record<Exclude<Integrand, "custom">, FunctionEntr
     name: "x minus 1",
     f: (x) => x - 1,
     F: (x) => x ** 2 / 2 - x,
+    extrema: [1],
     bounds: [0, 2],
     view: [-0.5, 2.5],
   },
@@ -61,6 +65,7 @@ export const library: Readonly<Record<Exclude<Integrand, "custom">, FunctionEntr
     name: "2 x minus x squared",
     f: (x) => x * (2 - x),
     F: (x) => x ** 2 - x ** 3 / 3,
+    extrema: [0, 1, 2],
     bounds: [0, 2],
     view: [-0.5, 2.5],
   },
@@ -70,6 +75,7 @@ export const library: Readonly<Record<Exclude<Integrand, "custom">, FunctionEntr
     name: "sine x",
     f: Math.sin,
     F: (x) => -Math.cos(x),
+    extrema: [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2, 2 * Math.PI],
     bounds: [0, Math.PI],
     view: [-0.5, 6.5],
   },
@@ -79,6 +85,7 @@ export const library: Readonly<Record<Exclude<Integrand, "custom">, FunctionEntr
     name: "e to the x",
     f: Math.exp,
     F: Math.exp,
+    extrema: [],
     bounds: [0, 2],
     view: [-1, 2.5],
   },
@@ -88,6 +95,7 @@ export const library: Readonly<Record<Exclude<Integrand, "custom">, FunctionEntr
     name: "1 over x",
     f: (x) => 1 / x,
     F: Math.log,
+    extrema: [],
     bounds: [1, 4],
     view: [0.25, 4.5],
   },
@@ -97,6 +105,7 @@ export const library: Readonly<Record<Exclude<Integrand, "custom">, FunctionEntr
     name: "square root of x",
     f: Math.sqrt,
     F: (x) => (2 / 3) * x ** 1.5,
+    extrema: [0],
     bounds: [0, 4],
     view: [0, 4.5],
   },
@@ -106,6 +115,7 @@ export const library: Readonly<Record<Exclude<Integrand, "custom">, FunctionEntr
     name: "x cubed minus 3 x",
     f: (x) => x ** 3 - 3 * x,
     F: (x) => x ** 4 / 4 - 1.5 * x ** 2,
+    extrema: [-Math.sqrt(3), -1, 0, 1, Math.sqrt(3)],
     bounds: [-1, 2],
     view: [-2.2, 2.4],
   },
@@ -150,6 +160,42 @@ export function spline(knots: readonly number[]): (x: number) => number {
   };
 }
 
+/** Points that can be extrema of the spline or its absolute value. */
+function splineExtrema(knots: readonly number[]): readonly number[] {
+  const m = curvatures(knots);
+  const h = knotSpacing;
+  const points = [0];
+  for (let i = 0; i < knots.length - 1; i++) {
+    const left = m[i] ?? 0;
+    const right = m[i + 1] ?? 0;
+    // Differentiate the segment cubic in t = x/h − i.
+    const a = ((h * h) / 2) * (right - left);
+    const b = h * h * left;
+    const c = (knots[i + 1] ?? 0) - (knots[i] ?? 0) - (h * h * (2 * left + right)) / 6;
+    const discriminant = b * b - 4 * a * c;
+    let roots: number[] = [];
+    if (a === 0) {
+      roots = b === 0 ? [] : [-c / b];
+    } else if (discriminant >= 0) {
+      const q = -(b + (b < 0 ? -1 : 1) * Math.sqrt(discriminant)) / 2;
+      roots = q === 0 ? [-b / (2 * a)] : [q / a, c / q];
+    }
+    points.push(
+      ...roots
+        .filter((t) => t > 0 && t < 1)
+        .sort((x, y) => x - y)
+        .map((t) => h * (i + t)),
+    );
+    points.push(h * (i + 1));
+  }
+  // Each interval between successive points is monotone, so it has at most one interior zero.
+  const f = spline(knots);
+  return points.flatMap((x, i) => {
+    const next = points[i + 1];
+    return next !== undefined && f(x) * f(next) < 0 ? [x, zeroBetween(f, x, next)] : [x];
+  });
+}
+
 /** Exact antiderivative of the natural spline, zero at x = 0, integrated piece by piece. */
 function splineAntiderivative(knots: readonly number[]): (x: number) => number {
   const m = curvatures(knots);
@@ -185,13 +231,16 @@ export function uniform(count: number, a = 0, b = 2): number[] {
   return Array.from({ length: count + 1 }, (_, i) => (i === count ? b : a + ((b - a) * i) / count));
 }
 
-/** Where on [a, b] f is largest (upper) or smallest (lower), from a fine scan that includes the ends. */
-function extreme(f: (x: number) => number, a: number, b: number, upper: boolean): number {
+/** Where on [a, b] f is largest (upper) or smallest (lower). */
+function extreme(f: (x: number) => number, a: number, b: number, upper: boolean, extrema?: readonly number[]): number {
   let best = a;
   let bestValue = f(a);
-  const steps = 32;
-  for (let i = 1; i <= steps; i++) {
-    const x = a + ((b - a) * i) / steps;
+  // The lesson provides all critical points. Keep sampled estimates available to callers with a plain function.
+  const candidates = extrema ?? Array.from({ length: 31 }, (_, i) => a + ((b - a) * (i + 1)) / 32);
+  for (const x of [b, ...candidates]) {
+    if (x < a || x > b) {
+      continue;
+    }
     const value = f(x);
     if (upper ? value > bestValue : value < bestValue) {
       best = x;
@@ -202,7 +251,13 @@ function extreme(f: (x: number) => number, a: number, b: number, upper: boolean)
 }
 
 /** The sample point a rule uses on [a, b]; trapezoid and Simpson use the endpoints (and midpoint) instead. */
-export function sample(method: Method, a: number, b: number, f?: (x: number) => number): number {
+export function sample(
+  method: Method,
+  a: number,
+  b: number,
+  f?: (x: number) => number,
+  extrema?: readonly number[],
+): number {
   if (method === "left") {
     return a;
   }
@@ -210,24 +265,44 @@ export function sample(method: Method, a: number, b: number, f?: (x: number) => 
     return b;
   }
   if ((method === "upper" || method === "lower") && f) {
-    return extreme(f, a, b, method === "upper");
+    return extreme(f, a, b, method === "upper", extrema);
   }
   return (a + b) / 2;
 }
 
 /** The area a rule assigns to one subinterval. */
-function piece(f: (x: number) => number, method: Method, a: number, b: number): number {
+function piece(f: (x: number) => number, method: Method, a: number, b: number, extrema?: readonly number[]): number {
   if (method === "trapezoid") {
     return ((b - a) * (f(a) + f(b))) / 2;
   }
   if (method === "simpson") {
     return ((b - a) * (f(a) + 4 * f((a + b) / 2) + f(b))) / 6;
   }
-  return (b - a) * f(sample(method, a, b, f));
+  return (b - a) * f(sample(method, a, b, f, extrema));
 }
 
-export function sum(f: (x: number) => number, method: Method, edges: readonly number[]): number {
-  return edges.slice(1).reduce((total, b, i) => total + piece(f, method, edges[i] ?? 0, b), 0);
+export function sum(
+  f: (x: number) => number,
+  method: Method,
+  edges: readonly number[],
+  extrema?: readonly number[],
+): number {
+  return edges.slice(1).reduce((total, b, i) => total + piece(f, method, edges[i] ?? 0, b, extrema), 0);
+}
+
+function zeroBetween(f: (x: number) => number, from: number, to: number): number {
+  let low = from;
+  let high = to;
+  const sign = Math.sign(f(low));
+  for (let k = 0; k < 60; k++) {
+    const middle = low + (high - low) / 2;
+    if (Math.sign(f(middle)) === sign) {
+      low = middle;
+    } else {
+      high = middle;
+    }
+  }
+  return low + (high - low) / 2;
 }
 
 /**
@@ -247,17 +322,7 @@ export function absoluteIntegral(f: (x: number) => number, F: (x: number) => num
       // A sample landed on a root: split there and carry on from the next sign.
       points.push(x);
     } else if (previous * value < 0) {
-      let low = previousX;
-      let high = x;
-      for (let k = 0; k < 60; k++) {
-        const middle = (low + high) / 2;
-        if (f(low) * f(middle) <= 0) {
-          high = middle;
-        } else {
-          low = middle;
-        }
-      }
-      points.push((low + high) / 2);
+      points.push(zeroBetween(f, previousX, x));
     }
     if (value !== 0) {
       previousX = x;
@@ -384,6 +449,10 @@ export class RiemannSumBuilderModel implements TModel {
     return this.absolute.value ? (x) => Math.abs(f(x)) : f;
   }
 
+  public get extrema(): readonly number[] {
+    return this.entry?.extrema ?? splineExtrema(this.knots.value);
+  }
+
   private get antiderivative(): (x: number) => number {
     return this.entry?.F ?? splineAntiderivative(this.knots.value);
   }
@@ -456,7 +525,7 @@ export class RiemannSumBuilderModel implements TModel {
     const edges = this.edges.value;
     const end = this.interval.value[1];
     const i = this.selected.value;
-    if ((edges[i + 1] ?? end) - (edges[i] ?? 0) < 2 * minimumWidth) {
+    if (!this.canSplit) {
       return;
     }
     const next = [...edges];
@@ -479,18 +548,25 @@ export class RiemannSumBuilderModel implements TModel {
   public get canSplit(): boolean {
     const edges = this.edges.value;
     const i = this.selected.value;
-    return (edges[i + 1] ?? 0) - (edges[i] ?? 0) >= 2 * minimumWidth;
+    return edges.length - 1 < maximumCount && (edges[i + 1] ?? 0) - (edges[i] ?? 0) >= 2 * this.borderSpacing;
+  }
+
+  private get borderSpacing(): number {
+    const [a, b] = this.interval.value;
+    return Math.min(minimumWidth, (b - a) / (2 * (this.edges.value.length - 1)));
   }
 
   public borderRange(border: number): Range | null {
     const edges = this.edges.value;
-    if (border < 1 || border >= edges.length - 1) {
+    const left = edges[border - 1];
+    const current = edges[border];
+    const right = edges[border + 1];
+    if (left === undefined || current === undefined || right === undefined || current <= left || current >= right) {
       return null;
     }
-    const low = (edges[border - 1] ?? 0) + minimumWidth;
-    const high = (edges[border + 1] ?? 2) - minimumWidth;
-    // When both adjoining intervals have minimum width, roundoff may put high just below low.
-    return new Range(low, Math.max(low, high));
+    // Rescaling can already have narrowed a neighbor. Preserve the current border as a legal position.
+    const spacing = this.borderSpacing;
+    return new Range(Math.min(current, left + spacing), Math.max(current, right - spacing));
   }
 
   public moveBorder(border: number, x: number): void {
