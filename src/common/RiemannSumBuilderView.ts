@@ -236,6 +236,7 @@ export class RiemannSumBuilderView extends LessonView {
         }
       });
       let draggedBorder = 0;
+      // pointer-only: Previous/Next pick the interval and the Border slider moves its border.
       this.plot.onDrag((x, _y, start) => {
         if (start) {
           draggedBorder = model.edges.value.findIndex(
@@ -387,6 +388,7 @@ export class RiemannSumBuilderView extends LessonView {
           model.power.value = power;
         }
       };
+      // pointer-only (plot click and the grip below): the Double/Halve buttons set n from the keyboard.
       this.plot.onDrag((x) => {
         model.power.value = Math.max(0, Math.min(maximumPower, roundSymmetric(x)));
       });

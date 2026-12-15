@@ -1,5 +1,6 @@
 import {
   BasicActionsKeyboardHelpSection,
+  ComboBoxKeyboardHelpSection,
   MoveDraggableItemsKeyboardHelpSection,
   SliderControlsKeyboardHelpSection,
   TwoColumnKeyboardHelpContent,
@@ -7,10 +8,10 @@ import {
 
 export class BuildKeyboardHelpContent extends TwoColumnKeyboardHelpContent {
   public constructor() {
-    // The custom curve's points are moved with the arrow keys.
+    // The custom curve's points are moved with the arrow keys; the function is chosen from a combo box.
     super(
       [new MoveDraggableItemsKeyboardHelpSection(), new SliderControlsKeyboardHelpSection()],
-      [new BasicActionsKeyboardHelpSection()],
+      [new ComboBoxKeyboardHelpSection(), new BasicActionsKeyboardHelpSection()],
     );
   }
 }
