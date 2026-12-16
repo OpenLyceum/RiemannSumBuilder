@@ -27,6 +27,7 @@
     "left": "Gauche",
     "right": "Droite",
     "midpoint": "Milieu",
+    "random": "Aléatoire",
     "trapezoid": "Trapèze",
     "split": "Diviser",
     "merge": "Fusionner",
@@ -59,6 +60,7 @@
     "totalArea": "Aire totale : somme de |f| au lieu de f",
     "exactTotal": "Aire totale exacte",
     "pieces": "Somme de {{count}} morceaux",
-    "order": "ordre"
+    "order": "ordre",
+    "newSamples": "Nouveaux points aléatoires"
   }
 }

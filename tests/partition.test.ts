@@ -42,7 +42,8 @@ describe("Riemann sums", () => {
   });
 
   it("uses the chosen sample rule on the same intervals", () => {
-    const expected = [1, 5, 2.5, 3, 8 / 3, 5, 1];
+    // Random samples at the midpoint by default.
+    const expected = [1, 5, 2.5, 2.5, 3, 8 / 3, 5, 1];
     for (const [i, method] of methods.entries()) {
       expect(sum(square, method, uniform(2))).toBeCloseTo(expected[i] ?? 0, 12);
     }
@@ -58,6 +59,18 @@ describe("Riemann sums", () => {
     expect(model.partition).toEqual([0, 0.5, 1, 1.5, 1.99, 2]);
     model.merge();
     expect(model.partition).toEqual(uniform(4));
+    model.dispose();
+  });
+
+  it("samples the random rule where its fractions say, and rerolls them on request", () => {
+    const edges = uniform(4);
+    expect(sum(square, "random", edges, undefined, [0, 0, 0, 0])).toBeCloseTo(sum(square, "left", edges), 12);
+    expect(sum(square, "random", edges, undefined, [1, 1, 1, 1])).toBeCloseTo(sum(square, "right", edges), 12);
+    const model = new RiemannSumBuilderModel("build");
+    const before = model.fractions.value;
+    expect(before.every((t) => t >= 0 && t < 1)).toBe(true);
+    model.newSamples();
+    expect(model.fractions.value).not.toEqual(before);
     model.dispose();
   });
 

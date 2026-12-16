@@ -6,7 +6,7 @@ Sim-specific context for AI assistants. General SceneryStack guidance: [OpenLyce
 
 Riemann Sum Builder (`riemann-sum-builder`) teaches definite integrals as limits of sums.
 
-- **Build:** pick an integrand from the function list, drag the bounds a and b, and choose a rule from the rule bar. The rules are Left, Right, Midpoint, Trapezoid, Simpson, and Upper/Lower (Darboux) sums. Set n equal subintervals with the slider, or split, merge and move single borders. "Total area" sums |f| instead of f. The custom curve is a natural cubic spline whose five knots are dragged on the graph.
+- **Build:** pick an integrand from the function list, drag the bounds a and b, and choose a rule from the rule bar. The rules are Left, Right, Midpoint, Random, Trapezoid, Simpson, and Upper/Lower (Darboux) sums. Random samples each subinterval at a stored fraction of its width (`model.fractions`, one per possible subinterval, so border drags move samples rather than reroll them); "New random samples" (shown only for that rule) and Reset All reroll them. It stays off the Convergence screen. Set n equal subintervals with the slider, or split, merge and move single borders. "Total area" sums |f| instead of f. The custom curve is a natural cubic spline whose five knots are dragged on the graph.
 - **Convergence:** log–log error against n = 2^k for the five estimate rules, the observed order log₂(e_{n/2}/e_n), and a "fewest subintervals" challenge. It opens on eˣ, because Simpson's rule is exact for x².
 
 ## Key files

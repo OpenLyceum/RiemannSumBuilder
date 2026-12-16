@@ -27,6 +27,7 @@
     "left": "Left",
     "right": "Right",
     "midpoint": "Midpoint",
+    "random": "Random",
     "trapezoid": "Trapezoid",
     "split": "Split",
     "merge": "Merge",
@@ -59,6 +60,7 @@
     "totalArea": "Total area: sum |f| instead of f",
     "exactTotal": "Exact total area",
     "pieces": "Sum of {{count}} pieces",
-    "order": "order"
+    "order": "order",
+    "newSamples": "New random samples"
   }
 }

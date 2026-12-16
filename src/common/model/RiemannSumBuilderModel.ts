@@ -16,7 +16,7 @@ import {
 export const functions = ["square", "line", "arch", "sine", "exp", "reciprocal", "root", "cubic", "custom"] as const;
 export type Integrand = (typeof functions)[number];
 /** Every rule offered on the Build screen. */
-export const methods = ["left", "right", "midpoint", "trapezoid", "simpson", "upper", "lower"] as const;
+export const methods = ["left", "right", "midpoint", "random", "trapezoid", "simpson", "upper", "lower"] as const;
 export type Method = (typeof methods)[number];
 /** The rules compared on the Convergence screen (upper and lower sums are bounds, not estimates). */
 export const convergenceMethods = ["left", "right", "midpoint", "trapezoid", "simpson"] as const;
@@ -250,16 +250,23 @@ function extreme(f: (x: number) => number, a: number, b: number, upper: boolean,
   return best;
 }
 
-/** The sample point a rule uses on [a, b]; trapezoid and Simpson use the endpoints (and midpoint) instead. */
+/**
+ * The sample point a rule uses on [a, b]; trapezoid and Simpson use the endpoints (and midpoint) instead.
+ * The random rule samples at `fraction` of the way across.
+ */
 export function sample(
   method: Method,
   a: number,
   b: number,
   f?: (x: number) => number,
   extrema?: readonly number[],
+  fraction = 0.5,
 ): number {
   if (method === "left") {
     return a;
+  }
+  if (method === "random") {
+    return a + fraction * (b - a);
   }
   if (method === "right") {
     return b;
@@ -271,23 +278,37 @@ export function sample(
 }
 
 /** The area a rule assigns to one subinterval. */
-function piece(f: (x: number) => number, method: Method, a: number, b: number, extrema?: readonly number[]): number {
+function piece(
+  f: (x: number) => number,
+  method: Method,
+  a: number,
+  b: number,
+  extrema?: readonly number[],
+  fraction?: number,
+): number {
   if (method === "trapezoid") {
     return ((b - a) * (f(a) + f(b))) / 2;
   }
   if (method === "simpson") {
     return ((b - a) * (f(a) + 4 * f((a + b) / 2) + f(b))) / 6;
   }
-  return (b - a) * f(sample(method, a, b, f, extrema));
+  return (b - a) * f(sample(method, a, b, f, extrema, fraction));
 }
 
+/** The rule's sum over a partition. `fractions[i]` places the random rule's sample in subinterval i. */
 export function sum(
   f: (x: number) => number,
   method: Method,
   edges: readonly number[],
   extrema?: readonly number[],
+  fractions?: readonly number[],
 ): number {
-  return edges.slice(1).reduce((total, b, i) => total + piece(f, method, edges[i] ?? 0, b, extrema), 0);
+  return edges.slice(1).reduce((total, b, i) => total + piece(f, method, edges[i] ?? 0, b, extrema, fractions?.[i]), 0);
+}
+
+/** A fresh random sample position, as a fraction of the width, for every possible subinterval. */
+function randomFractions(): readonly number[] {
+  return Array.from({ length: maximumCount }, () => dotRandom.nextDouble());
 }
 
 function zeroBetween(f: (x: number) => number, from: number, to: number): number {
@@ -368,6 +389,11 @@ export class RiemannSumBuilderModel implements TModel {
   public readonly knots = new Property<readonly number[]>([1, 2.5, 0.5, -0.5, 2]);
   public readonly challenge = new Property<Challenge | null>(null);
   public readonly verdict = new Property<Verdict | null>(null);
+  /**
+   * Where the random rule samples each subinterval, as a fraction of its width. They stay put while
+   * the partition changes, so a border drag moves a sample rather than rerolling it.
+   */
+  public readonly fractions = new Property<readonly number[]>(randomFractions());
 
   public readonly mode: "build" | "convergence";
 
@@ -587,7 +613,13 @@ export class RiemannSumBuilderModel implements TModel {
     this.selected.value = Math.max(0, Math.min(this.edges.value.length - 2, index));
   }
 
+  /** Rerolls the random rule's sample points. */
+  public newSamples(): void {
+    this.fractions.value = randomFractions();
+  }
+
   public reset(): void {
+    this.newSamples();
     this.selected.reset();
     this.integrand.reset();
     this.interval.reset();
@@ -601,6 +633,7 @@ export class RiemannSumBuilderModel implements TModel {
   }
 
   public dispose(): void {
+    this.fractions.dispose();
     this.integrand.dispose();
     this.method.dispose();
     this.interval.dispose();

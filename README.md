@@ -7,7 +7,7 @@ Build partitions and compare numerical approximations to definite integrals.
 ## Features
 
 - Split intervals, merge neighbors, and drag shared borders to create custom partitions.
-- Compare left, right, midpoint, and trapezoidal estimates and their convergence.
+- Compare left, right, midpoint, random-sample, trapezoidal, Simpson and Darboux estimates, and their convergence.
 - English, Spanish, and French localization via `StringManager`
 - Default and projector color profiles
 - Progressive Web App (installable, offline-capable)

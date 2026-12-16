@@ -51,6 +51,7 @@ const methodColors: Record<Method, typeof Colors.accentColorProperty> = {
   left: Colors.accentColorProperty,
   right: Colors.secondaryColorProperty,
   midpoint: Colors.tertiaryColorProperty,
+  random: Colors.accentColorProperty,
   trapezoid: Colors.quaternaryColorProperty,
   simpson: Colors.textColorProperty,
   upper: Colors.secondaryColorProperty,
@@ -60,6 +61,7 @@ const dashes: Record<Method, number[]> = {
   left: [],
   right: [10, 4],
   midpoint: [4, 3],
+  random: [1, 3],
   trapezoid: [2, 4],
   simpson: [12, 3, 2, 3],
   upper: [],
@@ -89,6 +91,7 @@ export class RiemannSumBuilderView extends LessonView {
       model.absolute,
       model.power,
       model.knots,
+      model.fractions,
     ] as const;
     const ruleName = (method: Method) => strings[`${method}StringProperty`].value;
     const formula = computed([model.integrand, strings.customFunctionStringProperty], () =>
@@ -110,7 +113,7 @@ export class RiemannSumBuilderView extends LessonView {
       const label = model.absolute.value ? strings.exactTotalStringProperty : strings.exactStringProperty;
       return `${label.value}  ${format(model.exact, 6)}`;
     });
-    const estimate = (method: Method) => sum(model.f, method, model.partition, model.extrema);
+    const estimate = (method: Method) => sum(model.f, method, model.partition, model.extrema, model.fractions.value);
     const comparison = (method: Method) => {
       const value = estimate(method);
       if (build) {
@@ -262,8 +265,14 @@ export class RiemannSumBuilderView extends LessonView {
       model.method.link((method) => {
         currentLine.fill = methodColors[method];
       });
+      // Rerolls the random rule's sample points; shown only for that rule.
+      const reroll = button(strings.newSamplesStringProperty, () => model.newSamples());
+      model.method.link((method) => {
+        reroll.visible = method === "random";
+      });
       controls.push(
         countSlider,
+        reroll,
         checkbox(model.absolute, strings.totalAreaStringProperty, 270),
         text(selected, 15),
         row(prev, next, split, merge),
@@ -276,7 +285,10 @@ export class RiemannSumBuilderView extends LessonView {
         const edges = model.partition;
         const method = model.method.value;
         const extrema = model.extrema;
-        const terms = edges.slice(1).map((b, i) => sum(f, method, [edges[i] ?? 0, b], extrema));
+        const fractions = model.fractions.value;
+        const terms = edges
+          .slice(1)
+          .map((b, i) => sum(f, method, [edges[i] ?? 0, b], extrema, fractions.slice(i, i + 1)));
         const shown =
           terms.length <= 5
             ? terms.map((term) => format(term, 3))
@@ -582,7 +594,7 @@ export class RiemannSumBuilderView extends LessonView {
         plot.point(middle, fm, stroke, false, 3);
         plot.point(right, fb, stroke, false, 3);
       } else {
-        const x = sample(method, left, right, f, extrema);
+        const x = sample(method, left, right, f, extrema, model.fractions.value[i]);
         const y = f(x);
         tops = [
           [left, y],
