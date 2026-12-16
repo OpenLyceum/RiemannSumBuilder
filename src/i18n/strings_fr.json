@@ -10,6 +10,19 @@
         "playArea": "Graphe de la fonction avec les bornes a et b et une partition de [a, b], remplie selon la règle choisie. L’aire sous l’axe compte négativement.",
         "controlArea": "Choisissez une fonction et une règle, faites glisser les bornes, fixez un nombre de sous-intervalles égaux, ou divisez, fusionnez et déplacez des frontières.",
         "interactionHint": "Choisissez une fonction et une règle, faites glisser a et b, puis affinez la partition et comparez les estimations."
+      },
+      "helpText": {
+        "function": "Choisissez un intégrande dans la bibliothèque, ou sélectionnez Votre courbe pour modeler une spline cubique à l’aide de cinq points déplaçables.",
+        "rule": "Choisissez la règle d’approximation (Gauche, Droite, Milieu, Aléatoire, Trapèze, Simpson, Supérieure ou Inférieure) appliquée sur chaque sous-intervalle.",
+        "count": "Fixez le nombre de sous-intervalles égaux dans la partition uniforme de [a, b].",
+        "newSamples": "Tirez de nouveaux points d’échantillonnage aléatoires dans chaque sous-intervalle sans modifier la partition.",
+        "totalArea": "Sommez |f(x)| au lieu de f(x), en comptant positivement l’aire située sous l’axe des abscisses.",
+        "split": "Divisez le sous-intervalle sélectionné en son milieu pour affiner localement la partition.",
+        "merge": "Fusionnez le sous-intervalle sélectionné avec un voisin pour réduire le nombre de morceaux.",
+        "border": "Déplacez la frontière intérieure du sous-intervalle sélectionné entre ses bornes voisines.",
+        "boundA": "Faites glisser horizontalement ou utilisez les flèches Gauche et Droite pour déplacer la borne inférieure a.",
+        "boundB": "Faites glisser horizontalement ou utilisez les flèches Gauche et Droite pour déplacer la borne supérieure b.",
+        "curvePoint": "Faites glisser verticalement ou utilisez les flèches Haut et Bas pour modeler votre spline cubique à ce nœud."
       }
     },
     "convergence": {
@@ -17,6 +30,12 @@
         "playArea": "Graphe log–log de l’erreur de cinq règles quand le nombre de sous-intervalles double.",
         "controlArea": "Choisissez une fonction, divisez ou doublez les sous-intervalles, ou relevez le défi.",
         "interactionHint": "Doublez n. Quelle règle voit son erreur diminuer le plus vite, et de quel facteur ?"
+      },
+      "helpText": {
+        "halve": "Divisez par deux le nombre de sous-intervalles n en reculant d’un pas sur le graphe log–log.",
+        "double": "Doublez le nombre de sous-intervalles n pour comparer la vitesse de décroissance de l’erreur de chaque règle.",
+        "newChallenge": "Lancez un défi du plus petit nombre de sous-intervalles avec une règle et une tolérance d’erreur imposées.",
+        "check": "Vérifiez si le nombre actuel de sous-intervalles est la plus petite puissance de deux respectant la tolérance d’erreur."
       }
     }
   },

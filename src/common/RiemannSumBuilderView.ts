@@ -81,7 +81,9 @@ export class RiemannSumBuilderView extends LessonView {
     const names = manager.getScreenNames();
     const strings = manager.getLessonStrings();
     const build = model.mode === "build";
-    const summary = (build ? manager.getBuildA11yStrings() : manager.getConvergenceA11yStrings()).screenSummary;
+    const buildA11y = manager.getBuildA11yStrings();
+    const convergenceA11y = manager.getConvergenceA11yStrings();
+    const summary = (build ? buildA11y : convergenceA11y).screenSummary;
     const dependencies = [
       model.integrand,
       model.method,
@@ -158,6 +160,7 @@ export class RiemannSumBuilderView extends LessonView {
       this.listParent,
       strings.functionStringProperty,
       290,
+      buildA11y.helpText.functionStringProperty,
     );
 
     const controls: Node[] = [functionBox, text(bounds, 15, 290)];
@@ -167,7 +170,7 @@ export class RiemannSumBuilderView extends LessonView {
         model.method,
         methods.map((method) => ({ value: method, label: strings[`${method}StringProperty`] })),
         strings.ruleStringProperty,
-        { size: 13, width: 70 },
+        { size: 13, width: 70, accessibleHelpText: buildA11y.helpText.ruleStringProperty },
       );
       const countProperty = new NumberProperty(4);
       const borderProperty = new NumberProperty(0.25);
@@ -198,10 +201,21 @@ export class RiemannSumBuilderView extends LessonView {
         toX,
         BORDER_FRACTION_STEP,
         borderRangeProperty,
+        buildA11y.helpText.borderStringProperty,
       );
-      const countSlider = slider(strings.countStringProperty, countProperty, 1, maximumCount, 0, undefined, 1);
-      const split = button(strings.splitStringProperty, () => model.split());
-      const merge = button(strings.mergeStringProperty, () => model.merge());
+      const countSlider = slider(
+        strings.countStringProperty,
+        countProperty,
+        1,
+        maximumCount,
+        0,
+        undefined,
+        1,
+        undefined,
+        buildA11y.helpText.countStringProperty,
+      );
+      const split = button(strings.splitStringProperty, () => model.split(), buildA11y.helpText.splitStringProperty);
+      const merge = button(strings.mergeStringProperty, () => model.merge(), buildA11y.helpText.mergeStringProperty);
       const prev = button(strings.previousStringProperty, () => model.select(model.selected.value - 1));
       const next = button(strings.nextStringProperty, () => model.select(model.selected.value + 1));
       Multilink.multilink([model.edges, model.selected], (edges, i) => {
@@ -266,14 +280,18 @@ export class RiemannSumBuilderView extends LessonView {
         currentLine.fill = methodColors[method];
       });
       // Rerolls the random rule's sample points; shown only for that rule.
-      const reroll = button(strings.newSamplesStringProperty, () => model.newSamples());
+      const reroll = button(
+        strings.newSamplesStringProperty,
+        () => model.newSamples(),
+        buildA11y.helpText.newSamplesStringProperty,
+      );
       model.method.link((method) => {
         reroll.visible = method === "random";
       });
       controls.push(
         countSlider,
         reroll,
-        checkbox(model.absolute, strings.totalAreaStringProperty, 270),
+        checkbox(model.absolute, strings.totalAreaStringProperty, 270, buildA11y.helpText.totalAreaStringProperty),
         text(selected, 15),
         row(prev, next, split, merge),
         borderSlider,
@@ -319,12 +337,20 @@ export class RiemannSumBuilderView extends LessonView {
         }),
       ];
     } else {
-      const double = button(strings.doubleStringProperty, () => {
-        model.power.value = Math.min(maximumPower, model.power.value + 1);
-      });
-      const halve = button(strings.halveStringProperty, () => {
-        model.power.value = Math.max(0, model.power.value - 1);
-      });
+      const double = button(
+        strings.doubleStringProperty,
+        () => {
+          model.power.value = Math.min(maximumPower, model.power.value + 1);
+        },
+        convergenceA11y.helpText.doubleStringProperty,
+      );
+      const halve = button(
+        strings.halveStringProperty,
+        () => {
+          model.power.value = Math.max(0, model.power.value - 1);
+        },
+        convergenceA11y.helpText.halveStringProperty,
+      );
       model.power.link((power) => {
         double.enabled = power < maximumPower;
         halve.enabled = power > 0;
@@ -359,6 +385,7 @@ export class RiemannSumBuilderView extends LessonView {
           readout: () => `${side === 0 ? "a" : "b"} = ${format(model.interval.value[side], 3)}`,
           keyboard: {
             name: side === 0 ? strings.boundAStringProperty : strings.boundBStringProperty,
+            helpText: side === 0 ? buildA11y.helpText.boundAStringProperty : buildA11y.helpText.boundBStringProperty,
             direction: "leftRight",
             step: (dx) =>
               model.moveBound(
@@ -383,6 +410,7 @@ export class RiemannSumBuilderView extends LessonView {
               [strings.curvePointStringProperty],
               () => `${strings.curvePointStringProperty.value} ${format(x)}`,
             ),
+            helpText: buildA11y.helpText.curvePointStringProperty,
             direction: "upDown",
             step: (_dx, dy) => model.moveKnot(index, (model.knots.value[index] ?? 0) + dy * KNOT_KEY_STEP),
           },
@@ -426,7 +454,9 @@ export class RiemannSumBuilderView extends LessonView {
 
   /** Convergence challenge: a prompt, a check button, and the verdict. */
   private challengeControls(model: RiemannSumBuilderModel): Node[] {
-    const strings = StringManager.getInstance().getLessonStrings();
+    const manager = StringManager.getInstance();
+    const strings = manager.getLessonStrings();
+    const helpText = manager.getConvergenceA11yStrings().helpText;
     const prompt = computed(
       [
         model.challenge,
@@ -447,14 +477,22 @@ export class RiemannSumBuilderView extends LessonView {
       [model.verdict, strings.correctStringProperty, strings.tooFewStringProperty, strings.tooManyStringProperty],
       () => (model.verdict.value ? strings[`${model.verdict.value}StringProperty`].value : ""),
     );
-    const newChallenge = button(strings.newChallengeStringProperty, () => {
-      model.newChallenge();
-      newChallenge.addAccessibleResponse(prompt.value);
-    });
-    const check = button(strings.checkStringProperty, () => {
-      model.checkChallenge();
-      check.addAccessibleResponse(verdict.value);
-    });
+    const newChallenge = button(
+      strings.newChallengeStringProperty,
+      () => {
+        model.newChallenge();
+        newChallenge.addAccessibleResponse(prompt.value);
+      },
+      helpText.newChallengeStringProperty,
+    );
+    const check = button(
+      strings.checkStringProperty,
+      () => {
+        model.checkChallenge();
+        check.addAccessibleResponse(verdict.value);
+      },
+      helpText.checkStringProperty,
+    );
     model.challenge.link((challenge) => {
       check.enabled = challenge !== null;
     });
