@@ -23,7 +23,6 @@ Riemann Sum Builder (`riemann-sum-builder`) teaches definite integrals as limits
 ## Compliance carve-outs
 
 - `memory-leak:PlotHandle` — file-private drag handle inside the plot/lesson view; not exported for `describeDisposalLeaks`.
-- `skill:keyboard-help-sections`: `ConvergenceScreen` shares `common/RiemannSumBuilderView.ts` with `BuildScreen`, where `countSlider` and `borderSlider` are built only for `BuildScreen` (`BuildKeyboardHelpContent` already includes `SliderControlsKeyboardHelpSection`); `ConvergenceScreen` adjusts `n` via Halve/Double buttons.
 
 ## Testing
 
