@@ -22,7 +22,8 @@
         "border": "Mueve el borde interior del subintervalo seleccionado entre sus bordes vecinos.",
         "boundA": "Arrastra horizontalmente o usa las flechas Izquierda y Derecha para mover el límite inferior de integración a.",
         "boundB": "Arrastra horizontalmente o usa las flechas Izquierda y Derecha para mover el límite superior de integración b.",
-        "curvePoint": "Arrastra verticalmente o usa las flechas Arriba y Abajo para moldear tu spline cúbico en este nodo."
+        "curvePoint": "Arrastra verticalmente o usa las flechas Arriba y Abajo para moldear tu spline cúbico en este nodo.",
+        "prediction": "Predice si la suma de la regla elegida será mayor, igual o menor que la integral exacta. El valor exacto y los errores aparecen cuando respondas."
       }
     },
     "convergence": {
@@ -80,6 +81,16 @@
     "exactTotal": "Área total exacta",
     "pieces": "Suma de {{count}} piezas",
     "order": "orden",
-    "newSamples": "Nuevas muestras aleatorias"
+    "newSamples": "Nuevas muestras aleatorias",
+    "predictSum": "Esta suma será",
+    "over": "Demasiado grande",
+    "exactly": "Exacta",
+    "under": "Demasiado pequeña",
+    "predictRight": "Correcto.",
+    "predictWrong": "No exactamente.",
+    "overAnswer": "{{rule}} da {{value}}, por encima de la integral {{exact}}.",
+    "underAnswer": "{{rule}} da {{value}}, por debajo de la integral {{exact}}.",
+    "exactAnswer": "{{rule}} da {{value}}, exactamente la integral.",
+    "gateExact": "Predice primero: ¿esta suma será demasiado grande, exacta o demasiado pequeña? La integral exacta y los errores aparecen cuando respondas."
   }
 }

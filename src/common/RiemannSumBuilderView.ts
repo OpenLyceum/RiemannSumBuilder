@@ -5,6 +5,7 @@ import { StringUtils } from "scenerystack/phetcommon";
 import { HBox, type Node, VBox } from "scenerystack/scenery";
 import { StringManager } from "../i18n/StringManager.js";
 import Colors from "../RiemannSumBuilderColors.js";
+import { GatedNode } from "./GatedNode.js";
 import {
   button,
   type Choice,
@@ -35,6 +36,7 @@ import {
   type RiemannSumBuilderModel,
   sample,
   sum,
+  sumComparisons,
   uniform,
 } from "./model/RiemannSumBuilderModel.js";
 
@@ -85,6 +87,7 @@ export class RiemannSumBuilderView extends LessonView {
     const convergenceA11y = manager.getConvergenceA11yStrings();
     const summary = (build ? buildA11y : convergenceA11y).screenSummary;
     const dependencies = [
+      model.reached,
       model.integrand,
       model.method,
       model.interval,
@@ -135,16 +138,32 @@ export class RiemannSumBuilderView extends LessonView {
       return `${ruleName(method)}  ${format(value, 6)}  ·  ${strings.errorStringProperty.value} ${format(error, 6)}${order}`;
     };
     const shownMethods: readonly Method[] = build ? methods : convergenceMethods;
+    const revealed = model.prediction.revealedProperty;
+    const feedback = computed([model.prediction.verdictProperty, ...dependencies], () => {
+      const verdict = model.prediction.verdictProperty.value;
+      const answer = model.prediction.answeredAs;
+      if (verdict === null || answer === null) {
+        return "";
+      }
+      const sentence = StringUtils.fillIn(strings[`${answer}AnswerStringProperty`].value, {
+        rule: ruleName(model.method.value),
+        value: format(estimate(model.method.value), 5),
+        exact: format(model.exact, 5),
+      });
+      return `${verdict === "right" ? strings.predictRightStringProperty.value : strings.predictWrongStringProperty.value} ${sentence}`;
+    });
     super({
       title: build ? names.buildStringProperty : names.convergenceStringProperty,
       hint: summary.interactionHintStringProperty,
       playDescription: summary.playAreaStringProperty,
       controlDescription: summary.controlAreaStringProperty,
-      details: computed(
-        [...dependencies, formula, exact],
-        () =>
-          `${formula.value.replace(/<[^>]+>/g, "")}. ${bounds.value}. ${count.value}. ${exact.value}. ${build ? `${selected.value}. ` : ""}${shownMethods.map(comparison).join(". ")}`,
-      ),
+      details: computed([...dependencies, formula, exact, revealed, feedback], () => {
+        const start = `${formula.value.replace(/<[^>]+>/g, "")}. ${bounds.value}. ${count.value}.`;
+        // Build keeps the exact integral and the errors out of the description until the student predicts.
+        return build && !revealed.value
+          ? `${start} ${selected.value}. ${strings.gateExactStringProperty.value}`
+          : `${start} ${exact.value}. ${build ? `${selected.value}. ${feedback.value} ` : ""}${shownMethods.map(comparison).join(". ")}`;
+      }),
     });
 
     const functionChoices: Choice<Integrand>[] = functions
@@ -295,8 +314,6 @@ export class RiemannSumBuilderView extends LessonView {
         text(selected, 15),
         row(prev, next, split, merge),
         borderSlider,
-        text(exact, 16, 290, true),
-        currentLine,
       );
       const pieces = computed([...dependencies, strings.piecesStringProperty], () => {
         const f = model.f;
@@ -320,21 +337,42 @@ export class RiemannSumBuilderView extends LessonView {
         const line = text(
           computed([...dependencies], () => comparison(method)),
           13,
-          148,
+          142,
         );
         line.fill = methodColors[method];
         return line;
       });
+      // The exact integral, the current rule's error and the other rules' sums answer the
+      // prediction, so they wait in the panel behind the gate.
+      controls.push(
+        new GatedNode(
+          column(
+            text(exact, 16, 290, true),
+            currentLine,
+            new HBox({
+              spacing: 6,
+              align: "top",
+              children: [0, 1].map(
+                (i) => new VBox({ spacing: 3, align: "left", children: estimates.filter((_, j) => j % 2 === i) }),
+              ),
+            }),
+          ),
+          revealed,
+          strings.gateExactStringProperty,
+        ),
+      );
+      const predictionButtons = sumComparisons.map((choice) =>
+        button(
+          strings[`${choice === "exact" ? "exactly" : choice}StringProperty`],
+          () => model.prediction.commit(choice),
+          buildA11y.helpText.predictionStringProperty,
+        ),
+      );
       notes = [
         ruleBar,
+        row(text(strings.predictSumStringProperty, 14, 130, true), ...predictionButtons),
+        richText(feedback, 14, this.notesWidth, true, true),
         text(pieces, 14, this.notesWidth),
-        new HBox({
-          spacing: 6,
-          align: "top",
-          children: [0, 1, 2, 3].map(
-            (i) => new VBox({ spacing: 3, align: "left", children: estimates.filter((_, j) => j % 4 === i) }),
-          ),
-        }),
       ];
     } else {
       const double = button(
@@ -714,8 +752,10 @@ export class RiemannSumBuilderView extends LessonView {
       1,
       [4, 4],
     );
+    // Each curve is drawn only as far as the student has doubled n, so the slopes are found, not given.
+    const reached = Math.max(model.reached.value, power);
     convergenceMethods.forEach((method, index) => {
-      const curve = curves[index] ?? [];
+      const curve = (curves[index] ?? []).slice(0, reached + 1);
       plot.line(curve, methodColors[method], 2, dashes[method]);
       const [x, y] = curve[power] ?? [power, ymin];
       plot.point(x, y, methodColors[method], index % 2 === 0, 3 + (4 - index) * 0.8);

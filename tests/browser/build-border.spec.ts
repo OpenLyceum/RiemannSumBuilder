@@ -2,6 +2,9 @@ import { expect, test } from "@playwright/test";
 
 test("the exact integral and convergence challenge results are in the accessibility tree", async ({ page }) => {
   await page.goto("/?ea&screens=1");
+  // The exact integral stays hidden until the student predicts the sum.
+  await expect(page.getByText(/Exact signed integral/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Too small", exact: true }).press("Enter");
   await expect(page.getByRole("article")).toMatchAriaSnapshot(`- paragraph: /Exact signed integral/`);
   await page.goto("/?ea&screens=2");
   await page.getByRole("button", { name: "New challenge", exact: true }).press("Enter");

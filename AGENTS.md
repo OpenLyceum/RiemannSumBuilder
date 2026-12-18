@@ -20,6 +20,12 @@ Riemann Sum Builder (`riemann-sum-builder`) teaches definite integrals as limits
 | `tests/partition.test.ts` | Rule values, antiderivatives against Simpson, Darboux bracketing, \|f\| integration, bounds and partition edits, challenge |
 | `tests/browser/build-border.spec.ts` | Keyboard path of the border slider, which runs over [0, 1] as a fraction of [a, b] |
 
+## Predict, then reveal
+
+Build asks whether the chosen rule's sum will be too big, exact or too small. The exact integral, the error and the other rules' sums wait behind the gate, and the description holds them back too. A new function, rule, interval, curve or random sample asks again; a new n does not. Convergence draws each error curve only out to the largest n the student has reached (`model.reached`).
+
+`src/common/model/Prediction.ts` (the commitment and its verdict, judged when made; listed properties re-arm it) and `src/common/GatedNode.ts` (hides the evidence, on screen and in the PDOM, behind a dashed placeholder of the same size) are shared by the math sims. Keep the copies identical apart from the Colors import, and copy a fix to every sim that has them.
+
 ## Compliance carve-outs
 
 None. This sim follows the template, the compliance audit and the skill probes without approved deviations.

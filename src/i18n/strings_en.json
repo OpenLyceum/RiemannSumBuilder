@@ -22,7 +22,8 @@
         "border": "Move the interior border of the selected subinterval between its neighboring edges.",
         "boundA": "Drag horizontally or use Left and Right arrow keys to move the lower integration bound a.",
         "boundB": "Drag horizontally or use Left and Right arrow keys to move the upper integration bound b.",
-        "curvePoint": "Drag vertically or use Up and Down arrow keys to reshape your custom cubic spline at this knot."
+        "curvePoint": "Drag vertically or use Up and Down arrow keys to reshape your custom cubic spline at this knot.",
+        "prediction": "Predict whether the chosen rule’s sum will be larger than, equal to or smaller than the exact integral. The exact value and the errors appear once you answer."
       }
     },
     "convergence": {
@@ -80,6 +81,16 @@
     "exactTotal": "Exact total area",
     "pieces": "Sum of {{count}} pieces",
     "order": "order",
-    "newSamples": "New random samples"
+    "newSamples": "New random samples",
+    "predictSum": "This sum will be",
+    "over": "Too big",
+    "exactly": "Exact",
+    "under": "Too small",
+    "predictRight": "Right.",
+    "predictWrong": "Not quite.",
+    "overAnswer": "{{rule}} gives {{value}}, above the integral {{exact}}.",
+    "underAnswer": "{{rule}} gives {{value}}, below the integral {{exact}}.",
+    "exactAnswer": "{{rule}} gives {{value}}, exactly the integral.",
+    "gateExact": "Predict first: will this sum be too big, exact or too small? The exact integral and the errors appear once you answer."
   }
 }

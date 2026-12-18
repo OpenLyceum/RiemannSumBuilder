@@ -22,7 +22,8 @@
         "border": "Déplacez la frontière intérieure du sous-intervalle sélectionné entre ses bornes voisines.",
         "boundA": "Faites glisser horizontalement ou utilisez les flèches Gauche et Droite pour déplacer la borne inférieure a.",
         "boundB": "Faites glisser horizontalement ou utilisez les flèches Gauche et Droite pour déplacer la borne supérieure b.",
-        "curvePoint": "Faites glisser verticalement ou utilisez les flèches Haut et Bas pour modeler votre spline cubique à ce nœud."
+        "curvePoint": "Faites glisser verticalement ou utilisez les flèches Haut et Bas pour modeler votre spline cubique à ce nœud.",
+        "prediction": "Prédisez si la somme de la règle choisie sera plus grande que l’intégrale exacte, égale ou plus petite. La valeur exacte et les erreurs apparaissent après votre réponse."
       }
     },
     "convergence": {
@@ -80,6 +81,16 @@
     "exactTotal": "Aire totale exacte",
     "pieces": "Somme de {{count}} morceaux",
     "order": "ordre",
-    "newSamples": "Nouveaux points aléatoires"
+    "newSamples": "Nouveaux points aléatoires",
+    "predictSum": "Cette somme sera",
+    "over": "Trop grande",
+    "exactly": "Exacte",
+    "under": "Trop petite",
+    "predictRight": "Exact.",
+    "predictWrong": "Pas tout à fait.",
+    "overAnswer": "{{rule}} donne {{value}}, au-dessus de l’intégrale {{exact}}.",
+    "underAnswer": "{{rule}} donne {{value}}, sous l’intégrale {{exact}}.",
+    "exactAnswer": "{{rule}} donne {{value}}, exactement l’intégrale.",
+    "gateExact": "Prédisez d’abord : cette somme sera-t-elle trop grande, exacte ou trop petite ? L’intégrale exacte et les erreurs apparaissent après votre réponse."
   }
 }

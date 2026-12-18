@@ -12,6 +12,7 @@ import {
   MINIMUM_WIDTH as minimumWidth,
   CHALLENGE_TOLERANCES as tolerances,
 } from "../../RiemannSumBuilderConstants.js";
+import { Prediction } from "./Prediction.js";
 
 export const functions = ["square", "line", "arch", "sine", "exp", "reciprocal", "root", "cubic", "custom"] as const;
 export type Integrand = (typeof functions)[number];
@@ -21,6 +22,9 @@ export type Method = (typeof methods)[number];
 /** The rules compared on the Convergence screen (upper and lower sums are bounds, not estimates). */
 export const convergenceMethods = ["left", "right", "midpoint", "trapezoid", "simpson"] as const;
 type ConvergenceMethod = (typeof convergenceMethods)[number];
+/** How the chosen rule's sum compares with the exact integral; the student predicts one on Build. */
+export const sumComparisons = ["over", "exact", "under"] as const;
+export type SumComparison = (typeof sumComparisons)[number];
 
 /**
  * One integrand: its formula (RichText markup), the function and an antiderivative, the
@@ -394,6 +398,13 @@ export class RiemannSumBuilderModel implements TModel {
    * the partition changes, so a border drag moves a sample rather than rerolling it.
    */
   public readonly fractions = new Property<readonly number[]>(randomFractions());
+  /**
+   * Build: will the chosen rule over- or underestimate? The exact integral and the errors stay
+   * hidden until the student commits. A new function, rule, interval or curve asks again.
+   */
+  public readonly prediction: Prediction<SumComparison>;
+  /** Convergence: the largest k the student has reached; error curves are drawn out to n = 2^k only. */
+  public readonly reached = new NumberProperty(0);
 
   public readonly mode: "build" | "convergence";
 
@@ -414,7 +425,23 @@ export class RiemannSumBuilderModel implements TModel {
       this.interval.value = [a, b];
       this.edges.value = uniform(this.edges.value.length - 1, a, b);
       this.selected.value = Math.min(this.selected.value, this.edges.value.length - 2);
+      this.reached.value = this.power.value;
     });
+    this.power.link((power) => {
+      this.reached.value = Math.max(this.reached.value, power);
+    });
+    this.prediction = new Prediction(
+      () => this.comparison,
+      [this.integrand, this.method, this.interval, this.absolute, this.knots, this.fractions],
+    );
+  }
+
+  /** Whether the chosen rule's sum on the current partition lies above, on or below the exact integral. */
+  public get comparison(): SumComparison {
+    const value = sum(this.f, this.method.value, this.partition, this.extrema, this.fractions.value);
+    const difference = value - this.exact;
+    const tolerance = 1e-9 * Math.max(1, Math.abs(this.exact));
+    return difference > tolerance ? "over" : difference < -tolerance ? "under" : "exact";
   }
 
   /** The library entry for a named integrand, or null for the student's own curve. */
@@ -630,6 +657,8 @@ export class RiemannSumBuilderModel implements TModel {
     this.knots.reset();
     this.challenge.reset();
     this.verdict.reset();
+    this.prediction.reset();
+    this.reached.reset();
   }
 
   public dispose(): void {
@@ -644,5 +673,7 @@ export class RiemannSumBuilderModel implements TModel {
     this.knots.dispose();
     this.challenge.dispose();
     this.verdict.dispose();
+    this.prediction.dispose();
+    this.reached.dispose();
   }
 }
