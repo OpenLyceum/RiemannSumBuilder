@@ -4,45 +4,6 @@
     "build": "Construir",
     "convergence": "Convergencia"
   },
-  "a11y": {
-    "build": {
-      "screenSummary": {
-        "playArea": "Gráfica de la función con los límites a y b y una partición de [a, b], rellenada según la regla elegida. El área bajo el eje cuenta como negativa.",
-        "controlArea": "Elige una función y una regla, arrastra los límites, fija un número de subintervalos iguales, o divide, une y mueve fronteras.",
-        "interactionHint": "Elige una función y una regla, arrastra a y b, luego refina la partición y compara las estimaciones."
-      },
-      "helpText": {
-        "function": "Elige un integrando de la biblioteca o selecciona Tu curva para dar forma a un spline cúbico con cinco puntos arrastrables.",
-        "rule": "Elige la regla de aproximación (Izquierda, Derecha, Punto medio, Aleatorio, Trapecio, Simpson, Superior o Inferior) aplicada en cada subintervalo.",
-        "count": "Fija el número de subintervalos iguales en la partición uniforme de [a, b].",
-        "newSamples": "Genera nuevos puntos de muestreo aleatorios dentro de cada subintervalo sin cambiar la partición.",
-        "totalArea": "Suma |f(x)| en lugar de f(x) con signo, contando como positiva el área bajo el eje x.",
-        "split": "Divide el subintervalo seleccionado por su punto medio para refinar localmente la partición.",
-        "merge": "Une el subintervalo seleccionado con un vecino para reducir el número de subintervalos.",
-        "border": "Mueve el borde interior del subintervalo seleccionado entre sus bordes vecinos.",
-        "boundA": "Arrastra horizontalmente o usa las flechas Izquierda y Derecha para mover el límite inferior de integración a.",
-        "boundB": "Arrastra horizontalmente o usa las flechas Izquierda y Derecha para mover el límite superior de integración b.",
-        "curvePoint": "Arrastra verticalmente o usa las flechas Arriba y Abajo para moldear tu spline cúbico en este nodo.",
-        "prediction": "Predice si la suma de la regla elegida será mayor, igual o menor que la integral exacta. El valor exacto y los errores aparecen cuando respondas."
-      }
-    },
-    "convergence": {
-      "screenSummary": {
-        "playArea": "Gráfica log–log del error de cinco reglas cuando el número de subintervalos se duplica.",
-        "controlArea": "Elige una función, reduce a la mitad o duplica los subintervalos, o prueba el desafío.",
-        "interactionHint": "Duplica n. ¿Qué regla reduce su error más rápido, y en qué factor?"
-      },
-      "helpText": {
-        "halve": "Reduce a la mitad el número de subintervalos n, retrocediendo un paso en la gráfica log–log de error.",
-        "double": "Duplica el número de subintervalos n para comparar qué tan rápido disminuye el error de cada regla.",
-        "newChallenge": "Inicia un reto del menor número de subintervalos con una regla de cuadratura y una tolerancia de error fijadas.",
-        "check": "Comprueba si el número actual de subintervalos es la menor potencia de dos que cumple la tolerancia de error."
-      }
-    }
-  },
-  "preferences": {
-    "title": "Simulación"
-  },
   "lesson": {
     "left": "Izquierda",
     "right": "Derecha",
@@ -92,5 +53,44 @@
     "underAnswer": "{{rule}} da {{value}}, por debajo de la integral {{exact}}.",
     "exactAnswer": "{{rule}} da {{value}}, exactamente la integral.",
     "gateExact": "Predice primero: ¿esta suma será demasiado grande, exacta o demasiado pequeña? La integral exacta y los errores aparecen cuando respondas."
+  },
+  "a11y": {
+    "build": {
+      "screenSummary": {
+        "playArea": "Gráfica de la función con los límites a y b y una partición de [a, b], rellenada según la regla elegida. El área bajo el eje cuenta como negativa.",
+        "controlArea": "Elige una función y una regla, arrastra los límites, fija un número de subintervalos iguales, o divide, une y mueve fronteras.",
+        "interactionHint": "Elige una función y una regla, arrastra a y b, luego refina la partición y compara las estimaciones."
+      },
+      "helpText": {
+        "function": "Elige un integrando de la biblioteca o selecciona Tu curva para dar forma a un spline cúbico con cinco puntos arrastrables.",
+        "rule": "Elige la regla de aproximación (Izquierda, Derecha, Punto medio, Aleatorio, Trapecio, Simpson, Superior o Inferior) aplicada en cada subintervalo.",
+        "count": "Fija el número de subintervalos iguales en la partición uniforme de [a, b].",
+        "newSamples": "Genera nuevos puntos de muestreo aleatorios dentro de cada subintervalo sin cambiar la partición.",
+        "totalArea": "Suma |f(x)| en lugar de f(x) con signo, contando como positiva el área bajo el eje x.",
+        "split": "Divide el subintervalo seleccionado por su punto medio para refinar localmente la partición.",
+        "merge": "Une el subintervalo seleccionado con un vecino para reducir el número de subintervalos.",
+        "border": "Mueve el borde interior del subintervalo seleccionado entre sus bordes vecinos.",
+        "boundA": "Arrastra horizontalmente o usa las flechas Izquierda y Derecha para mover el límite inferior de integración a.",
+        "boundB": "Arrastra horizontalmente o usa las flechas Izquierda y Derecha para mover el límite superior de integración b.",
+        "curvePoint": "Arrastra verticalmente o usa las flechas Arriba y Abajo para moldear tu spline cúbico en este nodo.",
+        "prediction": "Predice si la suma de la regla elegida será mayor, igual o menor que la integral exacta. El valor exacto y los errores aparecen cuando respondas."
+      }
+    },
+    "convergence": {
+      "screenSummary": {
+        "playArea": "Gráfica log–log del error de cinco reglas cuando el número de subintervalos se duplica.",
+        "controlArea": "Elige una función, reduce a la mitad o duplica los subintervalos, o prueba el desafío.",
+        "interactionHint": "Duplica n. ¿Qué regla reduce su error más rápido, y en qué factor?"
+      },
+      "helpText": {
+        "halve": "Reduce a la mitad el número de subintervalos n, retrocediendo un paso en la gráfica log–log de error.",
+        "double": "Duplica el número de subintervalos n para comparar qué tan rápido disminuye el error de cada regla.",
+        "newChallenge": "Inicia un reto del menor número de subintervalos con una regla de cuadratura y una tolerancia de error fijadas.",
+        "check": "Comprueba si el número actual de subintervalos es la menor potencia de dos que cumple la tolerancia de error."
+      }
+    }
+  },
+  "preferences": {
+    "title": "Simulación"
   }
 }

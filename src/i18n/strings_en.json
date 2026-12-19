@@ -4,45 +4,6 @@
     "build": "Build",
     "convergence": "Convergence"
   },
-  "a11y": {
-    "build": {
-      "screenSummary": {
-        "playArea": "Function graph with the bounds a and b and a partition of [a, b], filled by the chosen rule. Area below the axis counts as negative.",
-        "controlArea": "Choose a function and a rule, drag the bounds, set a number of equal subintervals, or split, merge and move single borders.",
-        "interactionHint": "Pick a function and a rule, drag a and b, then refine the partition and compare the estimates."
-      },
-      "helpText": {
-        "function": "Choose an integrand from the library, or pick Your curve to shape a cubic spline using five draggable points.",
-        "rule": "Choose the approximation rule (Left, Right, Midpoint, Random, Trapezoid, Simpson, Upper, or Lower) used on each subinterval.",
-        "count": "Set the number of equal subintervals in the uniform partition of [a, b].",
-        "newSamples": "Draw fresh random sample locations inside each subinterval without changing the partition.",
-        "totalArea": "Sum |f(x)| instead of signed f(x), counting area below the x-axis as positive.",
-        "split": "Split the selected subinterval at its midpoint to refine the partition locally.",
-        "merge": "Merge the selected subinterval with an adjacent one to coarsen the partition.",
-        "border": "Move the interior border of the selected subinterval between its neighboring edges.",
-        "boundA": "Drag horizontally or use Left and Right arrow keys to move the lower integration bound a.",
-        "boundB": "Drag horizontally or use Left and Right arrow keys to move the upper integration bound b.",
-        "curvePoint": "Drag vertically or use Up and Down arrow keys to reshape your custom cubic spline at this knot.",
-        "prediction": "Predict whether the chosen rule’s sum will be larger than, equal to or smaller than the exact integral. The exact value and the errors appear once you answer."
-      }
-    },
-    "convergence": {
-      "screenSummary": {
-        "playArea": "Log–log graph of the error of five rules as the number of subintervals doubles.",
-        "controlArea": "Choose a function, halve or double the subintervals, or try the challenge.",
-        "interactionHint": "Double n. Which rule’s error falls fastest, and by what factor?"
-      },
-      "helpText": {
-        "halve": "Halve the number of subintervals n, stepping left on the log–log error plot.",
-        "double": "Double the number of subintervals n to compare how quickly each rule’s error decreases.",
-        "newChallenge": "Start a fewest-subintervals challenge with a target quadrature rule and error tolerance.",
-        "check": "Test whether the current number of subintervals is the smallest power of two meeting the error tolerance."
-      }
-    }
-  },
-  "preferences": {
-    "title": "Simulation"
-  },
   "lesson": {
     "left": "Left",
     "right": "Right",
@@ -92,5 +53,44 @@
     "underAnswer": "{{rule}} gives {{value}}, below the integral {{exact}}.",
     "exactAnswer": "{{rule}} gives {{value}}, exactly the integral.",
     "gateExact": "Predict first: will this sum be too big, exact or too small? The exact integral and the errors appear once you answer."
+  },
+  "a11y": {
+    "build": {
+      "screenSummary": {
+        "playArea": "Function graph with the bounds a and b and a partition of [a, b], filled by the chosen rule. Area below the axis counts as negative.",
+        "controlArea": "Choose a function and a rule, drag the bounds, set a number of equal subintervals, or split, merge and move single borders.",
+        "interactionHint": "Pick a function and a rule, drag a and b, then refine the partition and compare the estimates."
+      },
+      "helpText": {
+        "function": "Choose an integrand from the library, or pick Your curve to shape a cubic spline using five draggable points.",
+        "rule": "Choose the approximation rule (Left, Right, Midpoint, Random, Trapezoid, Simpson, Upper, or Lower) used on each subinterval.",
+        "count": "Set the number of equal subintervals in the uniform partition of [a, b].",
+        "newSamples": "Draw fresh random sample locations inside each subinterval without changing the partition.",
+        "totalArea": "Sum |f(x)| instead of signed f(x), counting area below the x-axis as positive.",
+        "split": "Split the selected subinterval at its midpoint to refine the partition locally.",
+        "merge": "Merge the selected subinterval with an adjacent one to coarsen the partition.",
+        "border": "Move the interior border of the selected subinterval between its neighboring edges.",
+        "boundA": "Drag horizontally or use Left and Right arrow keys to move the lower integration bound a.",
+        "boundB": "Drag horizontally or use Left and Right arrow keys to move the upper integration bound b.",
+        "curvePoint": "Drag vertically or use Up and Down arrow keys to reshape your custom cubic spline at this knot.",
+        "prediction": "Predict whether the chosen rule’s sum will be larger than, equal to or smaller than the exact integral. The exact value and the errors appear once you answer."
+      }
+    },
+    "convergence": {
+      "screenSummary": {
+        "playArea": "Log–log graph of the error of five rules as the number of subintervals doubles.",
+        "controlArea": "Choose a function, halve or double the subintervals, or try the challenge.",
+        "interactionHint": "Double n. Which rule’s error falls fastest, and by what factor?"
+      },
+      "helpText": {
+        "halve": "Halve the number of subintervals n, stepping left on the log–log error plot.",
+        "double": "Double the number of subintervals n to compare how quickly each rule’s error decreases.",
+        "newChallenge": "Start a fewest-subintervals challenge with a target quadrature rule and error tolerance.",
+        "check": "Test whether the current number of subintervals is the smallest power of two meeting the error tolerance."
+      }
+    }
+  },
+  "preferences": {
+    "title": "Simulation"
   }
 }
