@@ -1,10 +1,30 @@
-# Model — Riemann Sum Builder
+# Riemann Sum Builder — Model
 
-Riemann Sum Builder models definite integrals as limits of partition sums across two screens: **Build** (non-uniform and uniform partitions, eight summation rules, signed vs. total area, and a custom spline integrand) and **Convergence** (log–log error scaling for \(n = 2^k\) subintervals and a convergence challenge).
+Educator-facing guide to the integrands, summation rules, partition controls and convergence
+challenge. Code structure and design choices are in
+[implementation-notes.md](./implementation-notes.md).
 
----
+## Overview
 
-## Integrand Library
+Riemann Sum Builder models definite integrals \(\int_a^b f(x)\,dx\) as limits of partition sums
+across two screens:
+
+- **Build** — construct uniform or non-uniform partitions on `[a, b]`, compare eight summation
+  rules (Left, Right, Midpoint, Random, Trapezoid, Simpson, Upper and Lower Darboux sums), toggle
+  signed integral vs **Total area** \(\int_a^b |f(x)|\,dx\), or shape a 5-knot custom natural cubic
+  spline.
+- **Convergence** — refine uniform partitions `n = 2^k` (`k = 0..7`, `n = 1..128`) on a log–log
+  error plot for five estimate rules, read the empirical convergence order, and solve a
+  "fewest subintervals for a target tolerance" challenge.
+
+**Predict, then reveal:** on **Build**, students first predict whether the active rule's sum is
+**too large**, **exact** or **too small** relative to the integral; the exact integral, error and
+comparison sums stay hidden until that commitment is made (changing the function, rule, `[a, b]`,
+custom curve or random sample asks again, whereas changing `n` keeps the gate open). On
+**Convergence**, error curves are drawn only out to the largest `n = 2^k` the student has stepped
+to so far (`model.reached`).
+
+## Integrand library
 
 | Key | Formula \(f(x)\) | Antiderivative \(F(x)\) | Default \([a, b]\) | Drag window | Stored critical points & zeros (`extrema`) |
 |---|---|---|---|---|---|
@@ -18,64 +38,61 @@ Riemann Sum Builder models definite integrals as limits of partition sums across
 | `cubic` | \(x^3 - 3x\) | \(x^4/4 - \tfrac{3}{2}x^2\) | \([-1, 2]\) | \([-2.2, 2.4]\) | \(-\sqrt{3}, -1, 0, 1, \sqrt{3}\) |
 | `custom` (Build only) | Natural cubic spline through 5 knots | Exact piecewise quartic (`splineAntiderivative`) | \([0, 2]\) (fixed) | \([0, 2]\) | Analytic stationary points & bisected zeros (`splineExtrema`) |
 
-- **Custom natural cubic spline:** Interpolates five knots at \(x \in \{0, 0.5, 1, 1.5, 2\}\) (`KNOT_SPACING = 0.5`, default heights `[1, 2.5, 0.5, -0.5, 2]`, draggable over `[-1.2, 4.3]` in steps of `0.05`) with zero second derivative at both ends, solved via tridiagonal elimination (`curvatures`). Its exact antiderivative and exact extrema/zeros are recomputed directly from the spline coefficients.
+The `custom` spline interpolates knots at `x ∈ {0, 0.5, 1, 1.5, 2}` (default heights
+`[1, 2.5, 0.5, -0.5, 2]`, draggable over `[-1.2, 4.3]` in `0.05` steps) with zero end curvature,
+solved by tridiagonal elimination (`curvatures`).
 
----
+## Summation rules and exact integrals
 
-## Summation Rules & Exact Integrals
+Given partition borders \(a = x_0 < x_1 < \dots < x_n = b\) with \(\Delta x_i = x_{i+1} - x_i\):
 
-Given a partition \(a = x_0 < x_1 < \dots < x_n = b\) with widths \(\Delta x_i = x_{i+1} - x_i\), **Build** offers eight rules (`methods`):
-
-| Rule | Contribution on \([x_i, x_{i+1}]\) | Typical convergence order (uniform \(n\)) | On Convergence screen? |
+| Rule | Contribution on \([x_i, x_{i+1}]\) | Typical uniform-\(n\) order | On Convergence? |
 |---|---|---|---|
 | **Left** (`left`, default) | \(f(x_i)\,\Delta x_i\) | \(O(n^{-1})\) | Yes |
 | **Right** (`right`) | \(f(x_{i+1})\,\Delta x_i\) | \(O(n^{-1})\) | Yes |
-| **Midpoint** (`midpoint`) | \(f\!\left(\tfrac{x_i + x_{i+1}}{2}\right)\Delta x_i\) | \(O(n^{-2})\) | Yes |
-| **Random** (`random`) | \(f(x_i + u_i \Delta x_i)\,\Delta x_i\), \(u_i \in [0, 1)\) | \(O(n^{-1})\) (stochastic) | No |
+| **Midpoint** (`midpoint`) | \(f\!\bigl(\tfrac{x_i + x_{i+1}}{2}\bigr)\Delta x_i\) | \(O(n^{-2})\) | Yes |
+| **Random** (`random`) | \(f(x_i + u_i\Delta x_i)\,\Delta x_i,\; u_i \in [0, 1)\) | \(O(n^{-1})\) (stochastic) | No |
 | **Trapezoid** (`trapezoid`) | \(\tfrac{1}{2}\bigl(f(x_i) + f(x_{i+1})\bigr)\Delta x_i\) | \(O(n^{-2})\) | Yes |
 | **Simpson** (`simpson`) | \(\tfrac{1}{6}\bigl(f(x_i) + 4f(\tfrac{x_i + x_{i+1}}{2}) + f(x_{i+1})\bigr)\Delta x_i\) | \(O(n^{-4})\) | Yes |
 | **Upper** (`upper`, Darboux) | \(\bigl(\max_{x \in [x_i, x_{i+1}]} f(x)\bigr)\Delta x_i\) | Upper bound (\(\ge \int f\)) | No |
 | **Lower** (`lower`, Darboux) | \(\bigl(\min_{x \in [x_i, x_{i+1}]} f(x)\bigr)\Delta x_i\) | Lower bound (\(\le \int f\)) | No |
 
-- **Persistent random sampling:** The `random` rule stores \(64\) sample fractions \(u_i \in [0, 1)\) (`fractions`), one per possible subinterval, so dragging partition borders shifts sample points smoothly inside their subintervals rather than rerolling them. Pressing **New random samples** (shown only when `random` is selected) or **Reset All** generates fresh fractions.
-- **Exact Darboux extrema:** Upper and lower sums evaluate \(f\) at the subinterval endpoints together with every stationary point and zero from `model.extrema` inside \([x_i, x_{i+1}]\), guaranteeing exact bracketing \(\text{Lower} \le \text{Exact} \le \text{Upper}\) for every library function and custom spline—even when integrating \(|f|\) (since zeros of \(f\) are cusps of \(|f|\)).
-- **Signed integral vs. total area (`absolute`):** When **Total area** is unchecked, the exact value is \(F(b) - F(a)\) and positive/negative contributions cancel. When checked, all sums evaluate \(|f|\) and the exact value \(\int_a^b |f(x)|\,dx\) is computed by splitting \([a, b]\) at every sign change of \(f\) (scanned across \(512\) intervals and refined by \(60\)-step bisection) and summing \(|F(r_{k+1}) - F(r_k)|\).
+- **Persistent random fractions.** `random` stores 64 sample fractions \(u_i \in [0, 1)\), so
+  dragging borders shifts sample points smoothly inside their subintervals; **New random samples**
+  (and Reset All) rerolls them.
+- **Exact Darboux bounds.** `upper` and `lower` evaluate \(f\) at subinterval endpoints plus every
+  stationary point and zero inside `[x_i, x_{i+1}]` from `extrema`, guaranteeing
+  `Lower ≤ Exact ≤ Upper` even when **Total area** (\(|f|\)) creates cusps at zeros of \(f\).
+- **Signed vs total area.** Signed integrals use \(F(b) - F(a)\). With **Total area** checked,
+  `[a, b]` is split at sign changes of \(f\) (512-interval scan + 60-step bisection) to sum
+  \(|F(r_{k+1}) - F(r_k)|\).
 
----
+## Screen behavior, ranges and defaults
 
-## Screen Models
+- **Build partitions (`n ∈ [1, 64]`, default `4`):** Bounds `a`, `b` snap to `0.05` with
+  `b − a ≥ 0.2` (arrow keys `0.25`, Shift `0.05`) and rescale interior borders proportionally.
+  **Split** bisects the selected subinterval (`n < 64`, width `≥ 2 · spacing`); **Merge** deletes
+  an interior border (`n > 1`); interior borders keep minimum spacing `min(0.01, (b − a)/(2n))`.
+- **Convergence (`k ∈ {0..7}`, default `0` on `e^x`):** Convergence opens on `e^x` because
+  Simpson's rule is exact on `x²`. Plots \(\log_{10}|S_n - I|\) vs \(k = \log_2 n\) and shows
+  empirical order \(\log_2(e_{n/2}/e_n)\) once `k > 0` and both errors exceed `10⁻¹²`. **New
+  challenge** chooses a random named integrand, convergence rule and tolerance in
+  `{0.1, 0.01, 0.001}` whose minimal qualifying power satisfies `2 ≤ k* ≤ 7`, grading the student's
+  `k` as `correct`, `tooFew` or `tooMany`.
 
-### 1. Build (`Partition Construction & Rule Comparison`)
+## Simplifications and assumptions
 
-- **Bounds \([a, b]\):** Draggable within each named function’s drag window, snapped to `0.05` and kept at least `0.2` apart (`MINIMUM_INTERVAL = 0.2`). Moving \(a\) or \(b\) proportionally rescales all interior partition borders while preserving their order.
-- **Uniform & non-uniform partitions:** Setting \(n \in [1, 64]\) (`maximumCount = 64`, default `4`) creates \(n\) equal subintervals. Selecting a subinterval enables **Split** (bisects the selected subinterval while \(n < 64\) and width \(\ge 2\,\text{borderSpacing}\)), **Merge** (removes an interior border while \(n > 1\)), and moving any interior border within `borderRange`, which enforces a minimum spacing \(\min(0.01, (b - a)/(2n))\) so borders never cross or invert order.
-- **Visual representation:** Positive regions and negative regions are shaded in distinct fills (split cleanly at zero crossings for trapezoid and Simpson pieces). Simpson pieces draw the quadratic Lagrange interpolant through the endpoints and midpoint of each subinterval.
+- **Continuous integrands on bounded windows:** `reciprocal` is restricted to `x ≥ 0.25` and `root`
+  to `x ≥ 0`, so improper integrals and interior poles never arise.
+- **Per-subinterval Simpson's 1/3 rule:** `simpson` evaluates the 3-point quadratic rule using each
+  subinterval's own midpoint, so it applies to any `n ≥ 1` and non-uniform partitions rather than
+  requiring an even number of equal panels.
+- **Floating-point floor on log–log plots:** Errors below `10⁻¹⁵` (e.g. Trapezoid on `line` or
+  Simpson on cubics) are clamped to `ERROR_FLOOR = 1e-15` and omit empirical-order ratios below
+  `10⁻¹²`.
 
-### 2. Convergence (`Error Scaling & Fewest-Subintervals Challenge`)
+## References
 
-- Opens on \(f(x) = e^x\) (because Simpson’s rule is exact on \(x^2\)) and evaluates the five estimate rules (`left`, `right`, `midpoint`, `trapezoid`, `simpson`) over uniform partitions with \(n = 2^k\) for \(k \in \{0, 1, \dots, 7\}\) (\(n = 1\) to \(128\), `maximumPower = 7`).
-- Plots \(\log_{10} |S_n - I|\) against \(k = \log_2 n\) (errors below \(10^{-15}\) are floored as floating-point roundoff). For \(k > 0\), displays the observed convergence order \(\log_2(e_{n/2} / e_n)\) whenever both errors exceed \(10^{-12}\).
-- **Fewest-subintervals challenge (`newChallenge`, `checkChallenge`):** Picks a random named integrand, one of the five convergence rules, and a tolerance from \(\{0.1, 0.01, 0.001\}\) (`CHALLENGE_TOLERANCES`) whose smallest qualifying power \(k^*\) satisfies \(2 \le k^* \le 7\) (\(n \ge 4\)). Resets \(k = 0\) and grades the student’s \(k\) as `correct` (\(k = k^*\)), `tooFew` (\(k < k^*\)), or `tooMany` (\(k > k^*\)).
-
----
-
-## Controls, Ranges & Defaults
-
-| Control | Screen(s) | Range | Default | Step |
-|---|---|---|---|---|
-| Function | Build / Convergence | 9 (incl. `custom`) / 8 named | `square` / `exp` | — |
-| Rule | Build | 8 rules | `left` | — |
-| Subintervals \(n\) | Build | \([1, 64]\) | \(4\) | \(1\) |
-| Total area (\(\int |f|\)) | Build | boolean | `false` | — |
-| Bounds \(a, b\) | Build (named functions) | Function `view`, \(b - a \ge 0.2\) | Function default `[a, b]` | \(0.05\) (keyboard: \(0.25\) / Shift \(0.05\)) |
-| Interior border | Build (\(n > 1\)) | `(left + spacing, right − spacing)` | — | \(0.5\%\) of \((b - a)\) |
-| Custom knot heights | Build (`custom`) | \([-1.2, 4.3]\) | `[1, 2.5, 0.5, -0.5, 2]` | \(0.05\) (keyboard: \(0.2\) / Shift \(0.05\)) |
-| Refinement power \(k\) (\(n = 2^k\)) | Convergence | \(\{0, 1, \dots, 7\}\) (\(n = 1\)–\(128\)) | \(0\) (\(n = 1\)) | \(1\) (Halve / Double) |
-
----
-
-## Simplifications & Numerical Notes
-
-- **Roundoff floor on log–log plots:** Exact rules (such as Trapezoid on `line` or Simpson on `square`, `line`, `arch`, `cubic`) produce errors near machine epsilon; `drawConvergence` floors displayed errors at `ERROR_FLOOR = 1e-15` and hides order ratios once errors drop below `1e-12`.
-- **Smooth integrands:** All library integrands are continuous on their allowed drag windows (`reciprocal` starts at `view[0] = 0.25`, `root` starts at `0`), avoiding poles inside \([a, b]\).
-- **Simpson rule formulation:** On each subinterval \([x_i, x_{i+1}]\), `simpson` applies Simpson’s \(1/3\) rule using the subinterval’s own midpoint, so it works on arbitrary non-uniform partitions and for any \(n \ge 1\) (not just even \(n\)).
+- No external dataset. Riemann and Darboux sums, Trapezoid and Simpson's rules as in a standard
+  calculus sequence, e.g. OpenStax *Calculus Volume 1* (*Approximating Areas*) and *Volume 2*
+  (*Numerical Integration*).
