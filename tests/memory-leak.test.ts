@@ -9,12 +9,23 @@
  * tests below using forceGC().
  */
 
-import { StringProperty } from "scenerystack/axon";
+import { BooleanProperty, StringProperty } from "scenerystack/axon";
+import { Rectangle } from "scenerystack/scenery";
+import { describe, it } from "vitest";
 import { BuildModel } from "../src/build/model/BuildModel.js";
+import { GatedNode } from "../src/common/GatedNode.js";
 import { Plot } from "../src/common/LessonView.js";
+import { Prediction } from "../src/common/model/Prediction.js";
 import { RiemannSumBuilderModel } from "../src/common/model/RiemannSumBuilderModel.js";
 import { ConvergenceModel } from "../src/convergence/model/ConvergenceModel.js";
-import { describeDisposalLeaks } from "./helpers/memoryLeak.js";
+import RiemannSumBuilderColors from "../src/RiemannSumBuilderColors.js";
+import { describeDisposalLeaks, expectNoListenerGrowth } from "./helpers/memoryLeak.js";
+
+/** Outlive every Prediction / GatedNode instance, as scene and localized Properties do in the sim. */
+const predictionRearmProperty = new BooleanProperty(false);
+const gatedRevealedProperty = new BooleanProperty(false);
+const gatedMessageProperty = new StringProperty("Commit to a prediction first.");
+const gatedEvidenceNode = new Rectangle(0, 0, 120, 40);
 
 describeDisposalLeaks([
   { name: "RiemannSumBuilderModel", create: () => new RiemannSumBuilderModel("build") },
@@ -30,4 +41,31 @@ describeDisposalLeaks([
         keyboard: { name: new StringProperty("handle"), step: () => undefined },
       }),
   },
+  {
+    name: "Prediction",
+    create: () => new Prediction(() => "over", [predictionRearmProperty]),
+    keepAlive: () => [predictionRearmProperty],
+  },
+  {
+    name: "GatedNode",
+    create: () => new GatedNode(gatedEvidenceNode, gatedRevealedProperty, gatedMessageProperty),
+    keepAlive: () => [gatedEvidenceNode, gatedRevealedProperty, gatedMessageProperty],
+  },
 ]);
+
+describe("GatedNode listener cleanup", () => {
+  it("disposes internal placeholder, label, and border listeners on shared Properties", async () => {
+    await expectNoListenerGrowth(
+      [
+        gatedRevealedProperty,
+        gatedMessageProperty,
+        RiemannSumBuilderColors.textColorProperty,
+        gatedEvidenceNode.boundsProperty,
+      ],
+      () => {
+        const node = new GatedNode(gatedEvidenceNode, gatedRevealedProperty, gatedMessageProperty);
+        node.dispose();
+      },
+    );
+  });
+});
