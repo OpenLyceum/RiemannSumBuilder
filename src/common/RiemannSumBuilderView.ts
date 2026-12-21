@@ -1,9 +1,10 @@
-import { Multilink, NumberProperty, Property } from "scenerystack/axon";
+import { DerivedProperty, Multilink, NumberProperty, Property } from "scenerystack/axon";
 import { Range, roundSymmetric } from "scenerystack/dot";
 import { localeProperty } from "scenerystack/joist";
 import { StringUtils } from "scenerystack/phetcommon";
 import { HBox, type Node, VBox } from "scenerystack/scenery";
 import { StringManager } from "../i18n/StringManager.js";
+import type { RiemannSumBuilderPreferencesModel } from "../preferences/RiemannSumBuilderPreferencesModel.js";
 import Colors from "../RiemannSumBuilderColors.js";
 import { GatedNode } from "./GatedNode.js";
 import {
@@ -78,7 +79,7 @@ function formulaOf(name: Integrand, custom: string): string {
 }
 
 export class RiemannSumBuilderView extends LessonView {
-  public constructor(model: RiemannSumBuilderModel) {
+  public constructor(model: RiemannSumBuilderModel, preferences: RiemannSumBuilderPreferencesModel) {
     const manager = StringManager.getInstance();
     const names = manager.getScreenNames();
     const strings = manager.getLessonStrings();
@@ -138,7 +139,12 @@ export class RiemannSumBuilderView extends LessonView {
       return `${ruleName(method)}  ${format(value, 6)}  ·  ${strings.errorStringProperty.value} ${format(error, 6)}${order}`;
     };
     const shownMethods: readonly Method[] = build ? methods : convergenceMethods;
-    const revealed = model.prediction.revealedProperty;
+    const predictFirst = preferences.predictFirstProperty;
+    // With "predict first" off, the evidence shows without a prediction.
+    const revealedProperty = new DerivedProperty(
+      [model.prediction.revealedProperty, predictFirst],
+      (committed, gated) => committed || !gated,
+    );
     const feedback = computed([model.prediction.verdictProperty, ...dependencies], () => {
       const verdict = model.prediction.verdictProperty.value;
       const answer = model.prediction.answeredAs;
@@ -157,10 +163,10 @@ export class RiemannSumBuilderView extends LessonView {
       hint: summary.interactionHintStringProperty,
       playDescription: summary.playAreaStringProperty,
       controlDescription: summary.controlAreaStringProperty,
-      details: computed([...dependencies, formula, exact, revealed, feedback], () => {
+      details: computed([...dependencies, formula, exact, revealedProperty, feedback], () => {
         const start = `${formula.value.replace(/<[^>]+>/g, "")}. ${bounds.value}. ${count.value}.`;
         // Build keeps the exact integral and the errors out of the description until the student predicts.
-        return build && !revealed.value
+        return build && !revealedProperty.value
           ? `${start} ${selected.value}. ${strings.gateExactStringProperty.value}`
           : `${start} ${exact.value}. ${build ? `${selected.value}. ${feedback.value} ` : ""}${shownMethods.map(comparison).join(". ")}`;
       }),
@@ -357,7 +363,7 @@ export class RiemannSumBuilderView extends LessonView {
               ),
             }),
           ),
-          revealed,
+          revealedProperty,
           strings.gateExactStringProperty,
         ),
       );
@@ -368,12 +374,13 @@ export class RiemannSumBuilderView extends LessonView {
           buildA11y.helpText.predictionStringProperty,
         ),
       );
-      notes = [
-        ruleBar,
-        row(text(strings.predictSumStringProperty, 14, 130, true), ...predictionButtons),
-        richText(feedback, 14, this.notesWidth, true, true),
-        text(pieces, 14, this.notesWidth),
-      ];
+      const predictionRow = row(text(strings.predictSumStringProperty, 14, 130, true), ...predictionButtons);
+      const feedbackText = richText(feedback, 14, this.notesWidth, true, true);
+      predictFirst.link((gated) => {
+        predictionRow.visible = gated;
+        feedbackText.visible = gated;
+      });
+      notes = [ruleBar, predictionRow, feedbackText, text(pieces, 14, this.notesWidth)];
     } else {
       const double = button(
         strings.doubleStringProperty,
@@ -461,7 +468,7 @@ export class RiemannSumBuilderView extends LessonView {
         this.powerDragX = x;
         const power = Math.max(0, Math.min(maximumPower, roundSymmetric(this.plot.modelX(x))));
         if (power === model.power.value) {
-          this.drawConvergence(model);
+          this.drawConvergence(model, predictFirst.value);
         } else {
           model.power.value = power;
         }
@@ -475,17 +482,17 @@ export class RiemannSumBuilderView extends LessonView {
         drag: setPower,
         end: () => {
           this.powerDragX = null;
-          this.drawConvergence(model);
+          this.drawConvergence(model, predictFirst.value);
         },
         readout: () => `n = ${format(2 ** model.power.value)}`,
       });
     }
 
-    Multilink.multilink([localeProperty, ...dependencies], () => {
+    Multilink.multilink([localeProperty, predictFirst, ...dependencies], () => {
       if (build) {
         this.drawPartition(model);
       } else {
-        this.drawConvergence(model);
+        this.drawConvergence(model, predictFirst.value);
       }
     });
   }
@@ -707,7 +714,10 @@ export class RiemannSumBuilderView extends LessonView {
     });
   }
 
-  private drawConvergence(model: RiemannSumBuilderModel): void {
+  /**
+   * @param stepwise - draw each error curve only out to the largest n reached, so the slopes are found, not given
+   */
+  private drawConvergence(model: RiemannSumBuilderModel, stepwise: boolean): void {
     const plot = this.plot;
     const strings = StringManager.getInstance().getLessonStrings();
     const f = model.f;
@@ -752,8 +762,7 @@ export class RiemannSumBuilderView extends LessonView {
       1,
       [4, 4],
     );
-    // Each curve is drawn only as far as the student has doubled n, so the slopes are found, not given.
-    const reached = Math.max(model.reached.value, power);
+    const reached = stepwise ? Math.max(model.reached.value, power) : maximumPower;
     convergenceMethods.forEach((method, index) => {
       const curve = (curves[index] ?? []).slice(0, reached + 1);
       plot.line(curve, methodColors[method], 2, dashes[method]);

@@ -35,12 +35,12 @@ onReadyToLaunch(() => {
   const simPreferences = new RiemannSumBuilderPreferencesModel(Tandem.ROOT.createTandem("preferences"));
 
   const screens = [
-    new BuildScreen({
+    new BuildScreen(simPreferences, {
       name: stringManager.getScreenNames().buildStringProperty,
       tandem: Tandem.ROOT.createTandem("buildScreen"),
       backgroundColorProperty: RiemannSumBuilderColors.backgroundColorProperty,
     }),
-    new ConvergenceScreen({
+    new ConvergenceScreen(simPreferences, {
       name: stringManager.getScreenNames().convergenceStringProperty,
       tandem: Tandem.ROOT.createTandem("convergenceScreen"),
       backgroundColorProperty: RiemannSumBuilderColors.backgroundColorProperty,

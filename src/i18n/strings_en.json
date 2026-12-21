@@ -91,6 +91,7 @@
     }
   },
   "preferences": {
-    "title": "Simulation"
+    "title": "Simulation",
+    "predictFirst": "Predict first: hide the exact integral and errors until a prediction is made"
   }
 }

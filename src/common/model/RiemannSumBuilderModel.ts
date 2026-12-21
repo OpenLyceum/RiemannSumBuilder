@@ -382,7 +382,7 @@ export function neededPower({ integrand, method, tolerance }: Challenge): number
 
 export class RiemannSumBuilderModel implements TModel {
   public readonly integrand: Property<Integrand>;
-  public readonly method = new Property<Method>("left");
+  public readonly method: Property<Method>;
   /** The bounds [a, b] of the integral. */
   public readonly interval = new Property<readonly [number, number]>([0, 2]);
   public readonly edges = new Property<readonly number[]>(uniform(4));
@@ -408,8 +408,13 @@ export class RiemannSumBuilderModel implements TModel {
 
   public readonly mode: "build" | "convergence";
 
-  public constructor(mode: "build" | "convergence") {
+  /**
+   * @param mode - which screen this model drives
+   * @param initialMethod - the rule Build opens on and Reset All restores
+   */
+  public constructor(mode: "build" | "convergence", initialMethod: Method = "left") {
     this.mode = mode;
+    this.method = new Property<Method>(initialMethod);
     // Simpson's rule is exact for x², so Convergence opens on eˣ, where all five rules still err.
     this.integrand = new Property<Integrand>(mode === "build" ? "square" : "exp");
     // A new answer or a different function ends the old verdict; a different function ends the challenge.

@@ -2,38 +2,30 @@
  * RiemannSumBuilderPreferencesModel.ts
  *
  * Model for the simulation-specific preferences shown in Preferences →
- * Simulation. Keep this empty shell until the sim needs real preferences; the
- * optional tandem keeps main.ts wiring uniform.
+ * Simulation. Each preference Property takes its initial value from the
+ * corresponding query parameter in riemannSumBuilderQueryParameters.
+ *
+ * The sim's one preference is whether the answers wait for a prediction: the
+ * exact integral and errors on Build, the full error curves on Convergence.
  */
+import { BooleanProperty } from "scenerystack/axon";
 import type { Tandem } from "scenerystack/tandem";
 import RiemannSumBuilderNamespace from "../RiemannSumBuilderNamespace.js";
-import "./riemannSumBuilderQueryParameters.js";
+import riemannSumBuilderQueryParameters from "./riemannSumBuilderQueryParameters.js";
 
 export class RiemannSumBuilderPreferencesModel {
-  // Pattern for a preference (skill: scenerystack-preferences). Every preference is
-  // one chain: query parameter → Property here → label in every strings_*.json →
-  // control in RiemannSumBuilderPreferencesNode → reset() below.
-  //
-  //   import { BooleanProperty } from "scenerystack/axon";
-  //   import riemannSumBuilderQueryParameters from "./riemannSumBuilderQueryParameters.js"; // replaces the bare import
-  //
-  //   public readonly showGridProperty: BooleanProperty;
-  //
-  //   // in the constructor (rename _tandem → tandem):
-  //   this.showGridProperty = new BooleanProperty(
-  //     riemannSumBuilderQueryParameters.showGrid,
-  //     tandem ? { tandem: tandem.createTandem("showGridProperty") } : undefined,
-  //   );
-  //
-  //   // in reset():
-  //   this.showGridProperty.reset();
+  /** Whether Build gates the exact integral behind a prediction and Convergence reveals curves step by step. */
+  public readonly predictFirstProperty: BooleanProperty;
 
-  public constructor(_tandem?: Tandem) {
-    // Attach preference Properties under this tandem when added.
+  public constructor(tandem?: Tandem) {
+    this.predictFirstProperty = new BooleanProperty(
+      riemannSumBuilderQueryParameters.predictFirst,
+      tandem ? { tandem: tandem.createTandem("predictFirstProperty") } : undefined,
+    );
   }
 
   public reset(): void {
-    // No sim-specific preferences yet.
+    this.predictFirstProperty.reset();
   }
 }
 

@@ -13,7 +13,10 @@ import { type EmptySelfOptions, optionize } from "scenerystack/phet-core";
 import type { ScreenOptions } from "scenerystack/sim";
 import { Screen } from "scenerystack/sim";
 import type { Tandem } from "scenerystack/tandem";
+import type { Method } from "../common/model/RiemannSumBuilderModel.js";
 import { createBuildIcon } from "../common/RiemannSumBuilderScreenIcons.js";
+import type { RiemannSumBuilderPreferencesModel } from "../preferences/RiemannSumBuilderPreferencesModel.js";
+import riemannSumBuilderQueryParameters from "../preferences/riemannSumBuilderQueryParameters.js";
 import RiemannSumBuilderColors from "../RiemannSumBuilderColors.js";
 import { BuildModel } from "./model/BuildModel.js";
 import { BuildKeyboardHelpContent } from "./view/BuildKeyboardHelpContent.js";
@@ -23,12 +26,12 @@ import { BuildScreenView } from "./view/BuildScreenView.js";
 type BuildScreenOptions = ScreenOptions & { tandem: Tandem };
 
 export class BuildScreen extends Screen<BuildModel, BuildScreenView> {
-  public constructor(options: BuildScreenOptions) {
+  public constructor(preferences: RiemannSumBuilderPreferencesModel, options: BuildScreenOptions) {
     super(
       // Model factory — called once when the screen is first shown
-      () => new BuildModel(),
+      () => new BuildModel(riemannSumBuilderQueryParameters.rule as Method),
       // View factory — receives the model instance
-      (model) => new BuildScreenView(model),
+      (model) => new BuildScreenView(model, preferences),
       optionize<BuildScreenOptions, EmptySelfOptions, ScreenOptions>()(
         {
           backgroundColorProperty: RiemannSumBuilderColors.backgroundColorProperty,

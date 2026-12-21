@@ -1,59 +1,50 @@
 /**
  * RiemannSumBuilderPreferencesNode.ts
  *
- * Custom preferences UI shown in Preferences → Simulation. Add controls here
- * when the sim gains sim-specific preferences. The empty shell still wraps content
- * in RiemannSumBuilderPanel so the shared panel toolkit stays reachable.
+ * Custom preferences UI shown in Preferences → Simulation. Controls are bound
+ * to RiemannSumBuilderPreferencesModel Properties (whose initial values come from
+ * riemannSumBuilderQueryParameters).
  */
-import { Bounds2 } from "scenerystack/dot";
-import { VBox } from "scenerystack/scenery";
+import { Text, VBox } from "scenerystack/scenery";
+import { PhetFont } from "scenerystack/scenery-phet";
+import { Checkbox } from "scenerystack/sun";
 import type { Tandem } from "scenerystack/tandem";
-import { RiemannSumBuilderPanel } from "../common/RiemannSumBuilderPanel.js";
+import { StringManager } from "../i18n/StringManager.js";
+import RiemannSumBuilderColors from "../RiemannSumBuilderColors.js";
 import RiemannSumBuilderNamespace from "../RiemannSumBuilderNamespace.js";
 import type { RiemannSumBuilderPreferencesModel } from "./RiemannSumBuilderPreferencesModel.js";
 
 export class RiemannSumBuilderPreferencesNode extends VBox {
-  public constructor(_preferencesModel: RiemannSumBuilderPreferencesModel, _tandem?: Tandem) {
-    // Pattern for a preference control (skill: scenerystack-preferences). The dialog is
-    // always white, so use the controlSurface colors, not textColorProperty.
-    //
-    //   const prefStrings = StringManager.getInstance().getPreferences();
-    //   const showGridCheckbox = new Checkbox(
-    //     preferencesModel.showGridProperty,
-    //     new Text(prefStrings.showGridStringProperty, {
-    //       font: new PhetFont(14),
-    //       fill: RiemannSumBuilderColors.controlSurfaceTextColorProperty,
-    //     }),
-    //     {
-    //       // Shared slider / NumberControl / checkbox bundles live in RiemannSumBuilderControlOptions.ts:
-    //       // copy the template's src/common/*ControlOptions.ts and apply the RiemannSumBuilder prefix.
-    //       checkboxColor: RiemannSumBuilderColors.controlSurfaceTextColorProperty,
-    //       checkboxColorBackground: RiemannSumBuilderColors.controlSurfaceColorProperty,
-    //       ...(tandem && { tandem: tandem.createTandem("showGridCheckbox") }),
-    //     },
-    //   );
-    //
-    // Add showGridCheckbox to the content children below.
-    const content = new VBox({
-      align: "left",
-      spacing: 12,
-      children: [],
+  public constructor(preferencesModel: RiemannSumBuilderPreferencesModel, tandem?: Tandem) {
+    const prefStrings = StringManager.getInstance().getPreferences();
+
+    // The Preferences dialog is always white, so use the dark "light control surface"
+    // colors (readable on white in both default and projector profiles), not textColorProperty
+    // (which is near-white in default mode and would be invisible on the white dialog).
+    const header = new Text(prefStrings.titleStringProperty, {
+      font: new PhetFont({ size: 18, weight: "bold" }),
+      fill: RiemannSumBuilderColors.controlSurfaceTextColorProperty,
     });
-    // The empty scaffold still needs finite bounds for the Preferences focus highlight.
-    if (content.children.length === 0) {
-      content.localBounds = new Bounds2(0, 0, 1, 1);
-    }
-    // Transparent / borderless so the Preferences dialog stays visually empty.
-    const panel = new RiemannSumBuilderPanel(content, {
-      fill: "transparent",
-      stroke: null,
-      xMargin: 0,
-      yMargin: 0,
-    });
+
+    const predictFirstCheckbox = new Checkbox(
+      preferencesModel.predictFirstProperty,
+      new Text(prefStrings.predictFirstStringProperty, {
+        font: new PhetFont(14),
+        fill: RiemannSumBuilderColors.controlSurfaceTextColorProperty,
+        maxWidth: 500,
+      }),
+      {
+        checkboxColor: RiemannSumBuilderColors.controlSurfaceTextColorProperty,
+        checkboxColorBackground: RiemannSumBuilderColors.controlSurfaceColorProperty,
+        spacing: 8,
+        ...(tandem && { tandem: tandem.createTandem("predictFirstCheckbox") }),
+      },
+    );
+
     super({
       align: "left",
       spacing: 12,
-      children: [panel],
+      children: [header, predictFirstCheckbox],
     });
   }
 }

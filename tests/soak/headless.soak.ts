@@ -14,13 +14,17 @@ import { StringProperty } from "scenerystack/axon";
 import { Tandem } from "scenerystack/tandem";
 import { BuildScreen } from "../../src/build/BuildScreen.js";
 import { ConvergenceScreen } from "../../src/convergence/ConvergenceScreen.js";
+import { RiemannSumBuilderPreferencesModel } from "../../src/preferences/RiemannSumBuilderPreferencesModel.js";
 import RiemannSumBuilderColors from "../../src/RiemannSumBuilderColors.js";
 import { describeHeadlessSoak } from "../helpers/headlessSoak.js";
 
 describeHeadlessSoak({
-  screens: () => [
-    new BuildScreen({ name: new StringProperty("Build"), tandem: Tandem.OPT_OUT }),
-    new ConvergenceScreen({ name: new StringProperty("Convergence"), tandem: Tandem.OPT_OUT }),
-  ],
+  screens: () => {
+    const preferences = new RiemannSumBuilderPreferencesModel();
+    return [
+      new BuildScreen(preferences, { name: new StringProperty("Build"), tandem: Tandem.OPT_OUT }),
+      new ConvergenceScreen(preferences, { name: new StringProperty("Convergence"), tandem: Tandem.OPT_OUT }),
+    ];
+  },
   tracked: () => ({ RiemannSumBuilderColors }),
 });

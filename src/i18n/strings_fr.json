@@ -91,6 +91,7 @@
     }
   },
   "preferences": {
-    "title": "Simulation"
+    "title": "Simulation",
+    "predictFirst": "Prédire d’abord : masquer l’intégrale exacte et les erreurs jusqu’à ce qu’une prédiction soit faite"
   }
 }

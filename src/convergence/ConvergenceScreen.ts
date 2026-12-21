@@ -14,6 +14,7 @@ import type { ScreenOptions } from "scenerystack/sim";
 import { Screen } from "scenerystack/sim";
 import type { Tandem } from "scenerystack/tandem";
 import { createConvergenceIcon } from "../common/RiemannSumBuilderScreenIcons.js";
+import type { RiemannSumBuilderPreferencesModel } from "../preferences/RiemannSumBuilderPreferencesModel.js";
 import RiemannSumBuilderColors from "../RiemannSumBuilderColors.js";
 import { ConvergenceModel } from "./model/ConvergenceModel.js";
 import { ConvergenceKeyboardHelpContent } from "./view/ConvergenceKeyboardHelpContent.js";
@@ -23,12 +24,12 @@ import { ConvergenceScreenView } from "./view/ConvergenceScreenView.js";
 type ConvergenceScreenOptions = ScreenOptions & { tandem: Tandem };
 
 export class ConvergenceScreen extends Screen<ConvergenceModel, ConvergenceScreenView> {
-  public constructor(options: ConvergenceScreenOptions) {
+  public constructor(preferences: RiemannSumBuilderPreferencesModel, options: ConvergenceScreenOptions) {
     super(
       // Model factory — called once when the screen is first shown
       () => new ConvergenceModel(),
       // View factory — receives the model instance
-      (model) => new ConvergenceScreenView(model),
+      (model) => new ConvergenceScreenView(model, preferences),
       optionize<ConvergenceScreenOptions, EmptySelfOptions, ScreenOptions>()(
         {
           backgroundColorProperty: RiemannSumBuilderColors.backgroundColorProperty,

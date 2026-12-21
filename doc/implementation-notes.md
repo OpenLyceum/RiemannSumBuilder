@@ -47,6 +47,17 @@ exact integrals behind a student prediction. Formulas, rules and defaults are in
   when `n > 16` so handles remain clickable; keyboard users edit any border via Previous/Next and
   the fractional Border slider.
 
+## Query parameters and preferences
+
+Declared and documented in `src/preferences/riemannSumBuilderQueryParameters.ts`.
+
+| Parameter | Type (default) | Effect |
+|---|---|---|
+| `predictFirst` | boolean (`true`) | Live preference (Preferences → Simulation, `predictFirstProperty`). Off: Build shows the exact integral, errors and comparison sums without asking for a prediction (the prediction row and feedback hide), and Convergence draws every error curve out to `maximumPower` instead of only to `reached`. `RiemannSumBuilderView` ORs it into the `GatedNode`'s revealed Property and passes it to `drawConvergence`. |
+| `rule` | string (`left`), one of `methods` | Startup only: the rule Build opens on and Reset All restores. `BuildScreen` passes it to `BuildModel`, which seeds `model.method`. It is not a preference because the rule bar already changes it live. |
+
+Example: `?rule=midpoint&predictFirst=false`.
+
 ## Rendering
 
 - `fillPiece` splits trapezoid and Simpson top edges at `y = 0` crossings so positive and negative
@@ -73,6 +84,8 @@ exact integrals behind a student prediction. Formulas, rules and defaults are in
   `neededPower` challenges.
 - `tests/prediction.test.ts` — shared `Prediction` commit, snapshot grading, re-arming and
   disposal.
+- `tests/preferences.test.ts` — query-parameter defaults, `predictFirstProperty` reset, and the
+  `rule` start-up rule surviving Reset All.
 - `tests/memory-leak.test.ts` — WeakRef/GC disposal for `RiemannSumBuilderModel`, `BuildModel` and
   `ConvergenceModel`.
 - `tests/browser/build-border.spec.ts` (`npm run test:browser`) — Playwright test of the normalized

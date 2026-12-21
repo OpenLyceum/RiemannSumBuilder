@@ -91,6 +91,7 @@
     }
   },
   "preferences": {
-    "title": "Simulación"
+    "title": "Simulación",
+    "predictFirst": "Predecir primero: ocultar la integral exacta y los errores hasta que se haga una predicción"
   }
 }
