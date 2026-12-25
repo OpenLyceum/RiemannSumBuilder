@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   absoluteIntegral,
+  convergenceMethods,
   evaluate,
   library,
+  maximumPower,
   methods,
   neededPower,
   RiemannSumBuilderModel,
+  signedError,
   spline,
   sum,
   uniform,
@@ -188,6 +191,170 @@ describe("function library and bounds", () => {
     const model = new RiemannSumBuilderModel("build");
     model.integrand.value = "custom";
     expect(sum(model.f, "simpson", uniform(512))).toBeCloseTo(model.exact, 8);
+    model.dispose();
+  });
+});
+
+describe("prediction on Build", () => {
+  /** x − 1 with total area: the left sum is exact at n = 4 and too big at n = 5. */
+  const makeLineModel = () => {
+    const model = new RiemannSumBuilderModel("build");
+    model.integrand.value = "line";
+    model.absolute.value = true;
+    return model;
+  };
+
+  it("keeps the judged numbers when n changes, and replaces them on the next commit", () => {
+    const model = makeLineModel();
+    expect(model.judged.value).toBeNull();
+    model.predict("exact");
+    const first = { verdict: "right", answer: "exact", method: "left", count: 4 };
+    expect(model.judged.value).toMatchObject(first);
+    expect(model.judged.value?.value).toBeCloseTo(1, 12);
+    model.setUniform(5);
+    expect(model.comparison).toBe("over");
+    expect(model.prediction.revealedProperty.value).toBe(true);
+    expect(model.judged.value).toMatchObject(first);
+    // Right again, for a different answer.
+    model.predict("over");
+    expect(model.judged.value).toMatchObject({ verdict: "right", answer: "over", count: 5 });
+    expect(model.judged.value?.value).toBeCloseTo(1.04, 12);
+    model.dispose();
+  });
+
+  it("forgets the judged numbers when a new question is asked or the model is reset", () => {
+    const model = makeLineModel();
+    model.predict("under");
+    expect(model.judged.value).toMatchObject({ verdict: "wrong", answer: "exact" });
+    model.method.value = "right";
+    expect(model.judged.value).toBeNull();
+    model.predict("under");
+    model.reset();
+    expect(model.judged.value).toBeNull();
+    model.dispose();
+  });
+
+  it("tells a small real error from rounding", () => {
+    const model = new RiemannSumBuilderModel("build");
+    model.integrand.value = "exp";
+    model.method.value = "simpson";
+    model.setUniform(64);
+    expect(model.comparison).toBe("over");
+    // Simpson's rule has no error on a cubic, only rounding.
+    model.integrand.value = "cubic";
+    for (let n = 1; n <= 64; n++) {
+      model.setUniform(n);
+      expect(model.comparison).toBe("exact");
+    }
+    expect(signedError(2 + 1e-15, 2)).toBe(0);
+    expect(signedError(2 - 1e-9, 2)).toBeLessThan(0);
+    model.dispose();
+  });
+});
+
+describe("convergence", () => {
+  it("shows no error curve beyond n = 1 after a new challenge", () => {
+    const model = new RiemannSumBuilderModel("convergence");
+    let changed = 0;
+    let unchanged = 0;
+    for (let i = 0; i < 200; i++) {
+      model.power.value = maximumPower;
+      expect(model.reached.value).toBe(maximumPower);
+      const before = model.integrand.value;
+      model.newChallenge();
+      expect(model.power.value).toBe(0);
+      expect(model.reached.value).toBe(0);
+      if (model.integrand.value === before) {
+        unchanged++;
+      } else {
+        changed++;
+      }
+    }
+    expect(changed).toBeGreaterThan(0);
+    expect(unchanged).toBeGreaterThan(0);
+    model.dispose();
+  });
+
+  it("remembers the largest n reached until the function changes", () => {
+    const model = new RiemannSumBuilderModel("convergence");
+    model.power.value = 5;
+    model.power.value = 2;
+    expect(model.reached.value).toBe(5);
+    model.integrand.value = "sine";
+    expect(model.reached.value).toBe(2);
+    model.dispose();
+  });
+
+  it("uses intervals on which Left and Right are first order and every error keeps falling", () => {
+    const model = new RiemannSumBuilderModel("convergence");
+    for (const { id, f, F } of Object.values(library)) {
+      model.integrand.value = id;
+      const [a, b] = model.interval.value;
+      const error = (method: (typeof convergenceMethods)[number], power: number) =>
+        Math.abs(signedError(sum(f, method, uniform(2 ** power, a, b)), F(b) - F(a)));
+      for (const method of convergenceMethods) {
+        for (let power = 1; power <= maximumPower; power++) {
+          const [coarse, fine] = [error(method, power - 1), error(method, power)];
+          expect(fine === 0 ? coarse : fine, `${id} ${method} 2^${power}`).toBeLessThanOrEqual(coarse);
+        }
+      }
+      for (const method of ["left", "right"] as const) {
+        const order = Math.log2(error(method, maximumPower - 1) / error(method, maximumPower));
+        expect(order, `${id} ${method}`).toBeCloseTo(1, 1);
+      }
+    }
+    model.dispose();
+  });
+});
+
+describe("picking and moving borders and bounds", () => {
+  it("grabs the nearest border, and none from the middle of a narrow subinterval", () => {
+    const model = new RiemannSumBuilderModel("build");
+    const reach = 0.03;
+    model.setUniform(32);
+    // Subinterval 17 (index 16) runs from border 16 to border 17.
+    expect(model.borderNear(16.5 / 16, reach)).toBeNull();
+    expect(model.borderNear(16.1 / 16, reach)).toBe(16);
+    expect(model.borderNear(16.9 / 16, reach)).toBe(17);
+    model.setUniform(64);
+    expect(model.borderNear(33 / 32, reach)).toBe(33);
+    // The bounds are not borders.
+    expect(model.borderNear(0, reach)).toBeNull();
+    model.setUniform(4);
+    expect(model.borderNear(0.52, reach)).toBe(1);
+    expect(model.borderNear(0.54, reach)).toBeNull();
+    model.dispose();
+  });
+
+  it("lands on multiples of π on sin x, by arrow-key steps too", () => {
+    const model = new RiemannSumBuilderModel("build");
+    model.integrand.value = "sine";
+    const step = (dx: number) => model.moveBound(1, model.interval.value[1] + dx);
+    step(0.25);
+    expect(model.interval.value[1]).toBeCloseTo(3.4, 12);
+    step(-0.25);
+    expect(model.interval.value[1]).toBe(Math.PI);
+    step(0.05);
+    expect(model.interval.value[1]).toBeCloseTo(3.2, 12);
+    step(-0.05);
+    step(-0.05);
+    expect(model.interval.value[1]).toBeCloseTo(3.1, 12);
+    model.moveBound(1, 6.3);
+    expect(model.interval.value[1]).toBe(2 * Math.PI);
+    expect(model.exact).toBeCloseTo(0, 12);
+    // Other functions stay on the plain grid.
+    model.integrand.value = "root";
+    model.moveBound(1, 3.15);
+    expect(model.interval.value[1]).toBeCloseTo(3.15, 12);
+    model.dispose();
+  });
+
+  it("restores equal widths at the same n", () => {
+    const model = new RiemannSumBuilderModel("build");
+    model.moveBorder(1, 0.7);
+    expect(model.isUniform).toBe(false);
+    model.setUniform(4);
+    expect(model.partition).toEqual(uniform(4));
     model.dispose();
   });
 });

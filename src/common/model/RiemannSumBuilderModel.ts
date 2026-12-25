@@ -10,9 +10,10 @@ import {
   maximumPower,
   MINIMUM_INTERVAL as minimumInterval,
   MINIMUM_WIDTH as minimumWidth,
+  ROUNDOFF as roundoff,
   CHALLENGE_TOLERANCES as tolerances,
 } from "../../RiemannSumBuilderConstants.js";
-import { Prediction } from "./Prediction.js";
+import { Prediction, type PredictionVerdict } from "./Prediction.js";
 
 export const functions = ["square", "line", "arch", "sine", "exp", "reciprocal", "root", "cubic", "custom"] as const;
 export type Integrand = (typeof functions)[number];
@@ -27,18 +28,38 @@ export const sumComparisons = ["over", "exact", "under"] as const;
 export type SumComparison = (typeof sumComparisons)[number];
 
 /**
+ * What a prediction was judged against. The feedback quotes these numbers rather than live ones:
+ * n and the borders may change while the prediction stands, and with them the sum and the answer.
+ */
+export type JudgedSum = {
+  readonly verdict: PredictionVerdict;
+  readonly answer: SumComparison;
+  readonly method: Method;
+  readonly count: number;
+  readonly value: number;
+  readonly exact: number;
+};
+
+/**
  * One integrand: its formula (RichText markup), the function and an antiderivative, the
  * interval it starts on, and the window the bounds a and b may be dragged within.
  */
 export type FunctionEntry = {
   readonly id: Exclude<Integrand, "custom">;
   readonly label: string;
-  readonly name: string;
   readonly f: (x: number) => number;
   readonly F: (x: number) => number;
   /** Stationary points and zeroes in the view, including the cusps of |f|. */
   readonly extrema: readonly number[];
   readonly bounds: readonly [number, number];
+  /**
+   * The Convergence interval, where it differs. When f(a) = f(b), Left and Right equal the
+   * trapezoid sum and look second order, so those functions use another interval there. It must
+   * also keep each rule's error falling at every doubling, which the challenge verdicts rely on.
+   */
+  readonly convergenceBounds?: readonly [number, number];
+  /** Bounds also snap to multiples of this, for functions whose landmarks are off the grid. */
+  readonly landmark?: number;
   readonly view: readonly [number, number];
 };
 
@@ -46,7 +67,6 @@ export const library: Readonly<Record<Exclude<Integrand, "custom">, FunctionEntr
   square: {
     id: "square",
     label: "x<sup>2</sup>",
-    name: "x squared",
     f: (x) => x * x,
     F: (x) => x ** 3 / 3,
     extrema: [0],
@@ -56,7 +76,6 @@ export const library: Readonly<Record<Exclude<Integrand, "custom">, FunctionEntr
   line: {
     id: "line",
     label: "x − 1",
-    name: "x minus 1",
     f: (x) => x - 1,
     F: (x) => x ** 2 / 2 - x,
     extrema: [1],
@@ -66,27 +85,27 @@ export const library: Readonly<Record<Exclude<Integrand, "custom">, FunctionEntr
   arch: {
     id: "arch",
     label: "2x − x<sup>2</sup>",
-    name: "2 x minus x squared",
     f: (x) => x * (2 - x),
     F: (x) => x ** 2 - x ** 3 / 3,
     extrema: [0, 1, 2],
     bounds: [0, 2],
+    convergenceBounds: [0, 1],
     view: [-0.5, 2.5],
   },
   sine: {
     id: "sine",
     label: "sin x",
-    name: "sine x",
     f: Math.sin,
     F: (x) => -Math.cos(x),
     extrema: [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2, 2 * Math.PI],
     bounds: [0, Math.PI],
+    convergenceBounds: [0, Math.PI / 2],
+    landmark: Math.PI,
     view: [-0.5, 6.5],
   },
   exp: {
     id: "exp",
     label: "e<sup>x</sup>",
-    name: "e to the x",
     f: Math.exp,
     F: Math.exp,
     extrema: [],
@@ -96,7 +115,6 @@ export const library: Readonly<Record<Exclude<Integrand, "custom">, FunctionEntr
   reciprocal: {
     id: "reciprocal",
     label: "1/x",
-    name: "1 over x",
     f: (x) => 1 / x,
     F: Math.log,
     extrema: [],
@@ -106,7 +124,6 @@ export const library: Readonly<Record<Exclude<Integrand, "custom">, FunctionEntr
   root: {
     id: "root",
     label: "√x",
-    name: "square root of x",
     f: Math.sqrt,
     F: (x) => (2 / 3) * x ** 1.5,
     extrema: [0],
@@ -116,11 +133,11 @@ export const library: Readonly<Record<Exclude<Integrand, "custom">, FunctionEntr
   cubic: {
     id: "cubic",
     label: "x<sup>3</sup> − 3x",
-    name: "x cubed minus 3 x",
     f: (x) => x ** 3 - 3 * x,
     F: (x) => x ** 4 / 4 - 1.5 * x ** 2,
     extrema: [-Math.sqrt(3), -1, 0, 1, Math.sqrt(3)],
     bounds: [-1, 2],
+    convergenceBounds: [0, 1],
     view: [-2.2, 2.4],
   },
 };
@@ -310,6 +327,12 @@ export function sum(
   return edges.slice(1).reduce((total, b, i) => total + piece(f, method, edges[i] ?? 0, b, extrema, fractions?.[i]), 0);
 }
 
+/** How far a sum lies above (+) or below (−) the exact value; 0 when they differ only by rounding. */
+export function signedError(value: number, exact: number): number {
+  const difference = value - exact;
+  return Math.abs(difference) <= roundoff * Math.max(1, Math.abs(value), Math.abs(exact)) ? 0 : difference;
+}
+
 /** A fresh random sample position, as a fraction of the width, for every possible subinterval. */
 function randomFractions(): readonly number[] {
   return Array.from({ length: maximumCount }, () => dotRandom.nextDouble());
@@ -369,8 +392,8 @@ export type Verdict = "correct" | "tooFew" | "tooMany";
 /** The smallest refinement power whose error is under the tolerance, or null if none up to the maximum. */
 /** @internal Directly tested numerical helper. */
 export function neededPower({ integrand, method, tolerance }: Challenge): number | null {
-  const { f, F, bounds } = library[integrand];
-  const [a, b] = bounds;
+  const { f, F, bounds, convergenceBounds } = library[integrand];
+  const [a, b] = convergenceBounds ?? bounds;
   const exact = F(b) - F(a);
   for (let power = 0; power <= maximumPower; power++) {
     if (Math.abs(sum(f, method, uniform(2 ** power, a, b)) - exact) < tolerance) {
@@ -403,6 +426,8 @@ export class RiemannSumBuilderModel implements TModel {
    * hidden until the student commits. A new function, rule, interval or curve asks again.
    */
   public readonly prediction: Prediction<SumComparison>;
+  /** The numbers behind the current prediction's verdict, or null before the student commits. */
+  public readonly judged = new Property<JudgedSum | null>(null);
   /** Convergence: the largest k the student has reached; error curves are drawn out to n = 2^k only. */
   public readonly reached = new NumberProperty(0);
 
@@ -439,14 +464,38 @@ export class RiemannSumBuilderModel implements TModel {
       () => this.comparison,
       [this.integrand, this.method, this.interval, this.absolute, this.knots, this.fractions],
     );
+    this.prediction.verdictProperty.lazyLink((verdict) => {
+      if (verdict === null) {
+        this.judged.value = null;
+      }
+    });
+  }
+
+  /** Commits the student's prediction and records the sum it was judged against. */
+  public predict(choice: SumComparison): void {
+    this.prediction.commit(choice);
+    const verdict = this.prediction.verdictProperty.value;
+    if (verdict) {
+      this.judged.value = {
+        verdict,
+        answer: this.comparison,
+        method: this.method.value,
+        count: this.partition.length - 1,
+        value: this.estimate(this.method.value),
+        exact: this.exact,
+      };
+    }
+  }
+
+  /** A rule's sum on the current partition. */
+  public estimate(method: Method): number {
+    return sum(this.f, method, this.partition, this.extrema, this.fractions.value);
   }
 
   /** Whether the chosen rule's sum on the current partition lies above, on or below the exact integral. */
   public get comparison(): SumComparison {
-    const value = sum(this.f, this.method.value, this.partition, this.extrema, this.fractions.value);
-    const difference = value - this.exact;
-    const tolerance = 1e-9 * Math.max(1, Math.abs(this.exact));
-    return difference > tolerance ? "over" : difference < -tolerance ? "under" : "exact";
+    const error = signedError(this.estimate(this.method.value), this.exact);
+    return error > 0 ? "over" : error < 0 ? "under" : "exact";
   }
 
   /** The library entry for a named integrand, or null for the student's own curve. */
@@ -457,7 +506,8 @@ export class RiemannSumBuilderModel implements TModel {
 
   /** The interval a function starts on, which Reset and a function change restore. */
   public get defaultBounds(): readonly [number, number] {
-    return this.entry?.bounds ?? customBounds;
+    const entry = this.entry;
+    return (this.mode === "convergence" ? entry?.convergenceBounds : undefined) ?? entry?.bounds ?? customBounds;
   }
 
   /** The window that a and b may move within; the custom curve's bounds are fixed. */
@@ -479,8 +529,11 @@ export class RiemannSumBuilderModel implements TModel {
       needed = neededPower(challenge);
     } while (needed === null || needed < 2);
     this.challenge.value = null;
-    this.integrand.value = challenge.integrand;
+    // Back to n = 1 before the function changes, so none of the new error curves is given away.
     this.power.value = 0;
+    this.integrand.value = challenge.integrand;
+    // The function may not have changed, so forget how far it was refined here too.
+    this.reached.value = 0;
     this.challenge.value = challenge;
     this.verdict.value = null;
   }
@@ -529,6 +582,17 @@ export class RiemannSumBuilderModel implements TModel {
   }
 
   /**
+   * The grid position for a bound dragged to x. Around a multiple of the function's landmark
+   * (π for sin x) the landmark replaces the grid points beside it, so arrow keys reach it too.
+   */
+  private snapBound(x: number): number {
+    const snapped = Number(toFixed(roundSymmetric(x / boundStep) * boundStep, 2));
+    const landmark = this.entry?.landmark;
+    const nearest = landmark === undefined ? snapped : roundSymmetric(snapped / landmark) * landmark;
+    return Math.abs(snapped - nearest) < boundStep / 2 ? nearest : snapped;
+  }
+
+  /**
    * Moves bound a (side 0) or b (side 1), snapped to the grid and kept inside the view and
    * at least `minimumInterval` from the other bound. The partition stretches with it.
    */
@@ -538,7 +602,7 @@ export class RiemannSumBuilderModel implements TModel {
     }
     const [low, high] = this.view;
     const [a, b] = this.interval.value;
-    const snapped = Number(toFixed(roundSymmetric(x / boundStep) * boundStep, 2));
+    const snapped = this.snapBound(x);
     const next: [number, number] =
       side === 0
         ? [Math.max(low, Math.min(b - minimumInterval, snapped)), b]
@@ -627,6 +691,26 @@ export class RiemannSumBuilderModel implements TModel {
     return new Range(Math.min(current, left + spacing), Math.max(current, right - spacing));
   }
 
+  /**
+   * The interior border nearest to x, or null when none is within `reach`. The reach shrinks to a
+   * quarter of a narrow subinterval, so its middle can always be picked without grabbing a border.
+   */
+  public borderNear(x: number, reach: number): number | null {
+    const edges = this.edges.value;
+    let nearest: number | null = null;
+    let shortest = Number.POSITIVE_INFINITY;
+    for (let i = 1; i < edges.length - 1; i++) {
+      const edge = edges[i] ?? 0;
+      const neighbor = (x < edge ? edges[i - 1] : edges[i + 1]) ?? edge;
+      const distance = Math.abs(edge - x);
+      if (distance < shortest && distance < Math.min(reach, Math.abs(neighbor - edge) / 4)) {
+        nearest = i;
+        shortest = distance;
+      }
+    }
+    return nearest;
+  }
+
   public moveBorder(border: number, x: number): void {
     const range = this.borderRange(border);
     if (!range) {
@@ -679,6 +763,7 @@ export class RiemannSumBuilderModel implements TModel {
     this.challenge.dispose();
     this.verdict.dispose();
     this.prediction.dispose();
+    this.judged.dispose();
     this.reached.dispose();
   }
 }

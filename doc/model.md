@@ -30,13 +30,16 @@ to so far (`model.reached`).
 |---|---|---|---|---|---|
 | `square` (Build default) | \(x^2\) | \(x^3 / 3\) | \([0, 2]\) | \([-0.5, 2.5]\) | \(0\) |
 | `line` | \(x - 1\) | \(x^2/2 - x\) | \([0, 2]\) | \([-0.5, 2.5]\) | \(1\) |
-| `arch` | \(2x - x^2\) | \(x^2 - x^3/3\) | \([0, 2]\) | \([-0.5, 2.5]\) | \(0, 1, 2\) |
-| `sine` | \(\sin x\) | \(-\cos x\) | \([0, \pi]\) | \([-0.5, 6.5]\) | \(0, \pi/2, \pi, 3\pi/2, 2\pi\) |
+| `arch` | \(2x - x^2\) | \(x^2 - x^3/3\) | \([0, 2]\) (Convergence \([0, 1]\)) | \([-0.5, 2.5]\) | \(0, 1, 2\) |
+| `sine` | \(\sin x\) | \(-\cos x\) | \([0, \pi]\) (Convergence \([0, \pi/2]\)) | \([-0.5, 6.5]\) | \(0, \pi/2, \pi, 3\pi/2, 2\pi\) |
 | `exp` (Convergence default) | \(e^x\) | \(e^x\) | \([0, 2]\) | \([-1, 2.5]\) | none |
 | `reciprocal` | \(1/x\) | \(\ln x\) | \([1, 4]\) | \([0.25, 4.5]\) | none |
 | `root` | \(\sqrt{x}\) | \(\tfrac{2}{3}x^{3/2}\) | \([0, 4]\) | \([0, 4.5]\) | \(0\) |
-| `cubic` | \(x^3 - 3x\) | \(x^4/4 - \tfrac{3}{2}x^2\) | \([-1, 2]\) | \([-2.2, 2.4]\) | \(-\sqrt{3}, -1, 0, 1, \sqrt{3}\) |
+| `cubic` | \(x^3 - 3x\) | \(x^4/4 - \tfrac{3}{2}x^2\) | \([-1, 2]\) (Convergence \([0, 1]\)) | \([-2.2, 2.4]\) | \(-\sqrt{3}, -1, 0, 1, \sqrt{3}\) |
 | `custom` (Build only) | Natural cubic spline through 5 knots | Exact piecewise quartic (`splineAntiderivative`) | \([0, 2]\) (fixed) | \([0, 2]\) | Analytic stationary points & bisected zeros (`splineExtrema`) |
+
+Three functions use another interval on Convergence. On their Build intervals \(f(a) = f(b)\), so Left
+and Right equal the trapezoid sum and would look second order.
 
 The `custom` spline interpolates knots at `x ∈ {0, 0.5, 1, 1.5, 2}` (default heights
 `[1, 2.5, 0.5, -0.5, 2]`, draggable over `[-1.2, 4.3]` in `0.05` steps) with zero end curvature,
@@ -71,11 +74,14 @@ Given partition borders \(a = x_0 < x_1 < \dots < x_n = b\) with \(\Delta x_i = 
 
 - **Build partitions (`n ∈ [1, 64]`, default `4`):** Bounds `a`, `b` snap to `0.05` with
   `b − a ≥ 0.2` (arrow keys `0.25`, Shift `0.05`) and rescale interior borders proportionally.
+  On `sin x` the bounds also land on multiples of `π`, which replace the grid points within `0.025`.
+  **Equal widths** restores a uniform partition at the same `n`.
   **Split** bisects the selected subinterval (`n < 64`, width `≥ 2 · spacing`); **Merge** deletes
   an interior border (`n > 1`); interior borders keep minimum spacing `min(0.01, (b − a)/(2n))`.
 - **Convergence (`k ∈ {0..7}`, default `0` on `e^x`):** Convergence opens on `e^x` because
   Simpson's rule is exact on `x²`. Plots \(\log_{10}|S_n - I|\) vs \(k = \log_2 n\) and shows
-  empirical order \(\log_2(e_{n/2}/e_n)\) once `k > 0` and both errors exceed `10⁻¹²`. **New
+  empirical order \(\log_2(e_{n/2}/e_n)\) once `k > 0` and neither error is zero to rounding.
+  Errors read to three significant figures. **New
   challenge** chooses a random named integrand, convergence rule and tolerance in
   `{0.1, 0.01, 0.001}` whose minimal qualifying power satisfies `2 ≤ k* ≤ 7`, grading the student's
   `k` as `correct`, `tooFew` or `tooMany`.
@@ -87,9 +93,9 @@ Given partition borders \(a = x_0 < x_1 < \dots < x_n = b\) with \(\Delta x_i = 
 - **Per-subinterval Simpson's 1/3 rule:** `simpson` evaluates the 3-point quadratic rule using each
   subinterval's own midpoint, so it applies to any `n ≥ 1` and non-uniform partitions rather than
   requiring an even number of equal panels.
-- **Floating-point floor on log–log plots:** Errors below `10⁻¹⁵` (e.g. Trapezoid on `line` or
-  Simpson on cubics) are clamped to `ERROR_FLOOR = 1e-15` and omit empirical-order ratios below
-  `10⁻¹²`.
+- **Floating-point floor on log–log plots:** A sum within `10⁻¹³` of the integral,
+  relative to their size, counts as exact (e.g. Trapezoid on `line` or Simpson on cubics). Exact
+  rules have no point on the logarithmic axis, so a line under the graph names them.
 
 ## References
 

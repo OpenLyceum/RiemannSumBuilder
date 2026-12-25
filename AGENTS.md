@@ -22,7 +22,7 @@ Riemann Sum Builder (`riemann-sum-builder`) teaches definite integrals as limits
 
 ## Predict, then reveal
 
-Build asks whether the chosen rule's sum will be too big, exact or too small. The exact integral, the error and the other rules' sums wait behind the gate, and the description holds them back too. A new function, rule, interval, curve or random sample asks again; a new n does not. Convergence draws each error curve only out to the largest n the student has reached (`model.reached`).
+Build asks whether the chosen rule's sum will be too big, exact or too small. The exact integral, the error and the other rules' sums wait behind the gate, and the description holds them back too. A new function, rule, interval, curve or random sample asks again; a new n does not, so the feedback quotes the numbers saved in `model.judged` when the student committed. Convergence draws each error curve only out to the largest n the student has reached (`model.reached`).
 
 The `predictFirst` query parameter / Preferences → Simulation checkbox (default on) turns both gates off for demonstrations; `rule` picks the rule Build opens on. Both are documented in `src/preferences/riemannSumBuilderQueryParameters.ts` and [`doc/implementation-notes.md`](doc/implementation-notes.md).
 
@@ -34,7 +34,7 @@ None. This sim follows the template, the compliance audit and the skill probes w
 
 ## Testing
 
-`tests/partition.test.ts` covers all eight rules, Darboux bracketing, custom splines, challenges and prediction gating; `tests/prediction.test.ts` covers `Prediction`; `tests/browser/build-border.spec.ts` covers the border slider keyboard path; `tests/memory-leak.test.ts` covers disposal. Details in [`doc/implementation-notes.md`](doc/implementation-notes.md).
+`tests/partition.test.ts` covers all eight rules, Darboux bracketing, custom splines, challenges, convergence intervals and the judged prediction; `tests/prediction.test.ts` covers `Prediction`; `tests/browser/build-border.spec.ts` covers the border slider keyboard path; `tests/browser/feedback.spec.ts` covers feedback, announcements, pointer picking and layout in each language; `tests/memory-leak.test.ts` covers disposal. Details in [`doc/implementation-notes.md`](doc/implementation-notes.md).
 
 ## Accessibility
 

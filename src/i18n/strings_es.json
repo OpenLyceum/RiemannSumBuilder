@@ -14,6 +14,7 @@
     "merge": "Unir",
     "previous": "Anterior",
     "next": "Siguiente",
+    "equalWidths": "Anchos iguales",
     "border": "Mover el borde elegido",
     "selection": "Subintervalo elegido",
     "count": "Subintervalos",
@@ -22,11 +23,22 @@
     "exact": "Integral con signo exacta",
     "error": "Error absoluto",
     "errorNote": "Ambos ejes son logarítmicos. Una regla cuyo error sigue una recta de pendiente −p reduce su error como 1/n<sup>p</sup>: orden p. Duplicar n divide entonces el error entre 2<sup>p</sup>.",
+    "exactHere": "Error nulo con n = {{count}}, por eso no aparece en la gráfica: {{rules}}.",
     "customFunction": "Tu curva (arrastra los puntos)",
+    "functionNames": {
+      "square": "x al cuadrado",
+      "line": "x menos 1",
+      "arch": "2 x menos x al cuadrado",
+      "sine": "seno de x",
+      "exp": "e elevado a x",
+      "reciprocal": "1 entre x",
+      "root": "raíz cuadrada de x",
+      "cubic": "x al cubo menos 3 x"
+    },
     "curvePoint": "Punto de la curva en x =",
     "newChallenge": "Nuevo reto",
     "check": "Comprobar",
-    "challengePrompt": "¿Menos subintervalos con error de {{method}} < {{tolerance}}?",
+    "challengePrompt": "¿Cuál es el menor número de subintervalos con error de {{method}} < {{tolerance}}?",
     "correct": "Correcto: es el mínimo.",
     "tooFew": "Aún no: el error sigue siendo grande.",
     "tooMany": "Funciona, pero con menos también.",
@@ -49,22 +61,25 @@
     "under": "Demasiado pequeña",
     "predictRight": "Correcto.",
     "predictWrong": "No exactamente.",
-    "overAnswer": "{{rule}} da {{value}}, por encima de la integral {{exact}}.",
-    "underAnswer": "{{rule}} da {{value}}, por debajo de la integral {{exact}}.",
-    "exactAnswer": "{{rule}} da {{value}}, exactamente la integral.",
+    "overAnswer": "Con n = {{count}}, {{rule}} dio {{value}}, por encima de la integral {{exact}}.",
+    "underAnswer": "Con n = {{count}}, {{rule}} dio {{value}}, por debajo de la integral {{exact}}.",
+    "exactAnswer": "Con n = {{count}}, {{rule}} dio {{value}}, exactamente la integral.",
+    "overByAnswer": "Con n = {{count}}, {{rule}} dio {{value}}, es decir, {{difference}} más que la integral.",
+    "underByAnswer": "Con n = {{count}}, {{rule}} dio {{value}}, es decir, {{difference}} menos que la integral.",
     "gateExact": "Predice primero: ¿esta suma será demasiado grande, exacta o demasiado pequeña? La integral exacta y los errores aparecen cuando respondas."
   },
   "a11y": {
     "build": {
       "screenSummary": {
         "playArea": "Gráfica de la función con los límites a y b y una partición de [a, b], rellenada según la regla elegida. El área bajo el eje cuenta como negativa.",
-        "controlArea": "Elige una función y una regla, arrastra los límites, fija un número de subintervalos iguales, o divide, une y mueve fronteras.",
+        "controlArea": "Elige una función y una regla, arrastra los límites, fija un número de subintervalos iguales, o divide, une y mueve bordes.",
         "interactionHint": "Elige una función y una regla, arrastra a y b, luego refina la partición y compara las estimaciones."
       },
       "helpText": {
         "function": "Elige un integrando de la biblioteca o selecciona Tu curva para dar forma a un spline cúbico con cinco puntos arrastrables.",
         "rule": "Elige la regla de aproximación (Izquierda, Derecha, Punto medio, Aleatorio, Trapecio, Simpson, Superior o Inferior) aplicada en cada subintervalo.",
         "count": "Fija el número de subintervalos iguales en la partición uniforme de [a, b].",
+        "equalWidths": "Vuelve a dar el mismo ancho a todos los subintervalos sin cambiar su número.",
         "newSamples": "Genera nuevos puntos de muestreo aleatorios dentro de cada subintervalo sin cambiar la partición.",
         "totalArea": "Suma |f(x)| en lugar de f(x) con signo, contando como positiva el área bajo el eje x.",
         "split": "Divide el subintervalo seleccionado por su punto medio para refinar localmente la partición.",
@@ -79,7 +94,7 @@
     "convergence": {
       "screenSummary": {
         "playArea": "Gráfica log–log del error de cinco reglas cuando el número de subintervalos se duplica.",
-        "controlArea": "Elige una función, reduce a la mitad o duplica los subintervalos, o prueba el desafío.",
+        "controlArea": "Elige una función, reduce a la mitad o duplica los subintervalos, o prueba el reto.",
         "interactionHint": "Duplica n. ¿Qué regla reduce su error más rápido, y en qué factor?"
       },
       "helpText": {
@@ -87,7 +102,8 @@
         "double": "Duplica el número de subintervalos n para comparar qué tan rápido disminuye el error de cada regla.",
         "newChallenge": "Inicia un reto del menor número de subintervalos con una regla de cuadratura y una tolerancia de error fijadas.",
         "check": "Comprueba si el número actual de subintervalos es la menor potencia de dos que cumple la tolerancia de error."
-      }
+      },
+      "refinedResponse": "n = {{count}}. Errores absolutos: {{errors}}."
     }
   },
   "preferences": {

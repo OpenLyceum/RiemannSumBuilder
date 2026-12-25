@@ -2,7 +2,7 @@ import { DerivedProperty, Multilink, NumberProperty, Property } from "scenerysta
 import { Range, roundSymmetric } from "scenerystack/dot";
 import { localeProperty } from "scenerystack/joist";
 import { StringUtils } from "scenerystack/phetcommon";
-import { HBox, type Node, VBox } from "scenerystack/scenery";
+import { HBox, Node, VBox } from "scenerystack/scenery";
 import { StringManager } from "../i18n/StringManager.js";
 import type { RiemannSumBuilderPreferencesModel } from "../preferences/RiemannSumBuilderPreferencesModel.js";
 import Colors from "../RiemannSumBuilderColors.js";
@@ -36,6 +36,7 @@ import {
   methods,
   type RiemannSumBuilderModel,
   sample,
+  signedError,
   sum,
   sumComparisons,
   uniform,
@@ -46,9 +47,23 @@ const KNOT_KEY_STEP = 0.2;
 // Each arrow-key press moves a bound by this much (Shift: the snapping step).
 const BOUND_KEY_STEP = 0.25;
 const BOUND_FINE_STEP = 0.05;
+// Width of the control panel's contents, and their spacing on Build, whose panel is full.
+const CONTROL_WIDTH = 290;
+const BUILD_CONTROL_SPACING = 6;
+// A press on the graph this close to a border, as a fraction of its width, grabs the border.
+const BORDER_GRAB_FRACTION = 0.012;
 // Border slider step, as a fraction of [a, b] (0.01 in x on the default [0, 2]).
 const BORDER_FRACTION_STEP = 0.005;
-// Errors below this are roundoff; the log-scale plot floors them here.
+// Errors smaller than this are written as a × 10ⁿ.
+const SCIENTIFIC_BELOW = 1e-3;
+// The Equal widths button sits beside the count slider's caption, so it is drawn a little smaller.
+const EQUAL_WIDTHS_SCALE = 0.85;
+// Room for the n = 1 cursor and the bound grips beside the vertical-axis labels.
+const CONVERGENCE_LEFT_PAD = 0.6;
+const BUILD_LEFT_PAD = 0.08;
+// The convergence cursor and the bound lines stop above the tick labels, which take this many pixels.
+const TICK_LABEL_HEIGHT = 22;
+// Errors of 0 and roundoff fall off the log-scale plot, which floors them here.
 const ERROR_FLOOR = 1e-15;
 const methodColors: Record<Method, typeof Colors.accentColorProperty> = {
   left: Colors.accentColorProperty,
@@ -73,9 +88,19 @@ const dashes: Record<Method, number[]> = {
 type Handle = ReturnType<LessonView["plot"]["handle"]>;
 type Point = readonly [number, number];
 
-/** Formula markup for an integrand, as shown in the function list and readouts. */
-function formulaOf(name: Integrand, custom: string): string {
-  return name === "custom" ? custom : `f(x) = ${library[name].label}`;
+/** "[a, b]", with a semicolon where the comma is the decimal separator ("[0; 0,5]"). */
+function formatInterval(a: string, b: string): string {
+  return `[${a}${format(0.5, 1).includes(",") ? ";" : ","} ${b}]`;
+}
+
+/** An error to three significant figures, as a × 10ⁿ when small, so its scaling stays readable. */
+function formatError(error: number): string {
+  if (error === 0 || error >= SCIENTIFIC_BELOW) {
+    return new Intl.NumberFormat(localeProperty.value, { maximumSignificantDigits: 3 }).format(error);
+  }
+  const [mantissa = "", exponent = ""] = error.toExponential(2).split("e");
+  const superscript = [...String(Number(exponent))].map((c) => (c === "-" ? "⁻" : ("⁰¹²³⁴⁵⁶⁷⁸⁹"[Number(c)] ?? "")));
+  return `${format(Number(mantissa), 2)} × 10${superscript.join("")}`;
 }
 
 export class RiemannSumBuilderView extends LessonView {
@@ -100,43 +125,40 @@ export class RiemannSumBuilderView extends LessonView {
       model.fractions,
     ] as const;
     const ruleName = (method: Method) => strings[`${method}StringProperty`].value;
-    const formula = computed([model.integrand, strings.customFunctionStringProperty], () =>
-      formulaOf(model.integrand.value, strings.customFunctionStringProperty.value),
-    );
     const count = computed(
       [...dependencies],
       () => `${strings.countStringProperty.value}  n = ${model.partition.length - 1}`,
     );
     const bounds = computed([...dependencies, strings.boundsStringProperty], () => {
       const [a, b] = model.interval.value;
-      return `${strings.boundsStringProperty.value}  [a, b] = [${format(a, 3)}, ${format(b, 3)}]`;
+      return `${strings.boundsStringProperty.value}  ${formatInterval("a", "b")} = ${formatInterval(format(a, 3), format(b, 3))}`;
     });
     const selected = computed([...dependencies], () => {
       const i = model.selected.value;
-      return `${strings.selectionStringProperty.value}  ${i + 1}  [${format(model.edges.value[i] ?? 0)}, ${format(model.edges.value[i + 1] ?? 2)}]`;
+      return `${strings.selectionStringProperty.value}  ${i + 1}  ${formatInterval(format(model.edges.value[i] ?? 0), format(model.edges.value[i + 1] ?? 2))}`;
     });
     const exact = computed([...dependencies], () => {
       const label = model.absolute.value ? strings.exactTotalStringProperty : strings.exactStringProperty;
       return `${label.value}  ${format(model.exact, 6)}`;
     });
-    const estimate = (method: Method) => sum(model.f, method, model.partition, model.extrema, model.fractions.value);
+    const errorOf = (method: Method) => Math.abs(signedError(model.estimate(method), model.exact));
     const comparison = (method: Method) => {
-      const value = estimate(method);
+      const value = model.estimate(method);
       if (build) {
         return `${ruleName(method)}  ${format(value, 5)}`;
       }
       // Observed order: how many times smaller the error got when n doubled, as a power of 2.
-      const error = Math.abs(value - model.exact);
+      const error = errorOf(method);
       const power = model.power.value;
       let order = "";
       if (power > 0) {
         const [a, b] = model.interval.value;
-        const coarse = Math.abs(sum(model.f, method, uniform(2 ** (power - 1), a, b)) - model.exact);
-        if (error > 1e-12 && coarse > 1e-12) {
-          order = `  ·  ${strings.orderStringProperty.value} ${format(Math.log2(coarse / error), 1)}`;
+        const coarse = Math.abs(signedError(sum(model.f, method, uniform(2 ** (power - 1), a, b)), model.exact));
+        if (error > 0 && coarse > 0) {
+          order = ` · ${strings.orderStringProperty.value} ${format(Math.log2(coarse / error), 1)}`;
         }
       }
-      return `${ruleName(method)}  ${format(value, 6)}  ·  ${strings.errorStringProperty.value} ${format(error, 6)}${order}`;
+      return `${ruleName(method)}  ${format(value, 6)} · ${strings.errorStringProperty.value} ${formatError(error)}${order}`;
     };
     const shownMethods: readonly Method[] = build ? methods : convergenceMethods;
     const predictFirst = preferences.predictFirstProperty;
@@ -145,26 +167,44 @@ export class RiemannSumBuilderView extends LessonView {
       [model.prediction.revealedProperty, predictFirst],
       (committed, gated) => committed || !gated,
     );
-    const feedback = computed([model.prediction.verdictProperty, ...dependencies], () => {
-      const verdict = model.prediction.verdictProperty.value;
-      const answer = model.prediction.answeredAs;
-      if (verdict === null || answer === null) {
+    // Quotes the sum as it was judged, not the live one, which may have moved on since.
+    const feedback = computed([model.judged], () => {
+      const judged = model.judged.value;
+      if (!judged) {
         return "";
       }
-      const sentence = StringUtils.fillIn(strings[`${answer}AnswerStringProperty`].value, {
-        rule: ruleName(model.method.value),
-        value: format(estimate(model.method.value), 5),
-        exact: format(model.exact, 5),
+      const { verdict, answer } = judged;
+      const value = format(judged.value, 5);
+      const exactValue = format(judged.exact, 5);
+      // When both round to the same digits, "above 2" would read as a contradiction: give the difference.
+      const key = answer !== "exact" && value === exactValue ? (`${answer}By` as const) : answer;
+      const sentence = StringUtils.fillIn(strings[`${key}AnswerStringProperty`].value, {
+        count: format(judged.count),
+        rule: ruleName(judged.method),
+        value,
+        exact: exactValue,
+        difference: formatError(Math.abs(judged.value - judged.exact)),
       });
       return `${verdict === "right" ? strings.predictRightStringProperty.value : strings.predictWrongStringProperty.value} ${sentence}`;
     });
+    // The function as it is spoken: "x squared" rather than "x2".
+    const spokenFunction = (name: Integrand) =>
+      computed([strings.customFunctionStringProperty, ...Object.values(strings.functionNames)], () =>
+        name === "custom"
+          ? strings.customFunctionStringProperty.value
+          : `f(x) = ${strings.functionNames[`${name}StringProperty`].value}`,
+      );
+    const spokenFunctions = functions.map(spokenFunction);
+    const ruleSum = (method: Method) => `${ruleName(method)} ${format(model.estimate(method), 5)}`;
     super({
       title: build ? names.buildStringProperty : names.convergenceStringProperty,
       hint: summary.interactionHintStringProperty,
       playDescription: summary.playAreaStringProperty,
       controlDescription: summary.controlAreaStringProperty,
-      details: computed([...dependencies, formula, exact, revealedProperty, feedback], () => {
-        const start = `${formula.value.replace(/<[^>]+>/g, "")}. ${bounds.value}. ${count.value}.`;
+      details: computed([...dependencies, ...spokenFunctions, exact, revealedProperty, feedback], () => {
+        const spoken = spokenFunctions[functions.indexOf(model.integrand.value)]?.value ?? "";
+        const rule = build ? ` ${strings.ruleStringProperty.value}: ${ruleSum(model.method.value)}.` : "";
+        const start = `${spoken}. ${bounds.value}. ${count.value}.${rule}`;
         // Build keeps the exact integral and the errors out of the description until the student predicts.
         return build && !revealedProperty.value
           ? `${start} ${selected.value}. ${strings.gateExactStringProperty.value}`
@@ -176,8 +216,8 @@ export class RiemannSumBuilderView extends LessonView {
       .filter((name) => build || name !== "custom")
       .map((name) => ({
         value: name,
-        label: name === "custom" ? strings.customFunctionStringProperty : formulaOf(name, ""),
-        name: name === "custom" ? strings.customFunctionStringProperty : `f(x) = ${library[name].name}`,
+        label: name === "custom" ? strings.customFunctionStringProperty : `f(x) = ${library[name].label}`,
+        name: spokenFunction(name),
       }));
     const functionBox = comboBox(
       model.integrand,
@@ -190,12 +230,18 @@ export class RiemannSumBuilderView extends LessonView {
 
     const controls: Node[] = [functionBox, text(bounds, 15, 290)];
     let notes: Node[];
+    /** Spoken after n changes on Convergence: the new n and each rule's error. */
+    const refinedResponse = () =>
+      StringUtils.fillIn(convergenceA11y.refinedResponseStringProperty.value, {
+        count: format(model.partition.length - 1),
+        errors: convergenceMethods.map((method) => `${ruleName(method)} ${formatError(errorOf(method))}`).join("; "),
+      });
     if (build) {
       const ruleBar = radioButtons(
         model.method,
         methods.map((method) => ({ value: method, label: strings[`${method}StringProperty`] })),
         strings.ruleStringProperty,
-        { size: 13, width: 70, accessibleHelpText: buildA11y.helpText.ruleStringProperty },
+        { size: 13, width: 70, groupWidth: this.notesWidth, accessibleHelpText: buildA11y.helpText.ruleStringProperty },
       );
       const countProperty = new NumberProperty(4);
       const borderProperty = new NumberProperty(0.25);
@@ -227,6 +273,7 @@ export class RiemannSumBuilderView extends LessonView {
         BORDER_FRACTION_STEP,
         borderRangeProperty,
         buildA11y.helpText.borderStringProperty,
+        [model.interval],
       );
       const countSlider = slider(
         strings.countStringProperty,
@@ -239,6 +286,17 @@ export class RiemannSumBuilderView extends LessonView {
         undefined,
         buildA11y.helpText.countStringProperty,
       );
+      const equalWidths = button(
+        strings.equalWidthsStringProperty,
+        () => model.setUniform(model.edges.value.length - 1),
+        buildA11y.helpText.equalWidthsStringProperty,
+      );
+      equalWidths.setScaleMagnitude(EQUAL_WIDTHS_SCALE);
+      equalWidths.localBoundsProperty.link(() => {
+        equalWidths.right = CONTROL_WIDTH;
+        equalWidths.top = 0;
+      });
+      const countControls = new Node({ children: [countSlider, equalWidths] });
       const split = button(strings.splitStringProperty, () => model.split(), buildA11y.helpText.splitStringProperty);
       const merge = button(strings.mergeStringProperty, () => model.merge(), buildA11y.helpText.mergeStringProperty);
       const prev = button(strings.previousStringProperty, () => model.select(model.selected.value - 1));
@@ -261,6 +319,7 @@ export class RiemannSumBuilderView extends LessonView {
         prev.enabled = i > 0;
         next.enabled = i < edges.length - 2;
         split.enabled = model.canSplit;
+        equalWidths.enabled = !model.isUniform;
         borderSlider.visible = merge.enabled;
       });
       borderProperty.lazyLink((x) => {
@@ -277,28 +336,26 @@ export class RiemannSumBuilderView extends LessonView {
           countDriving = false;
         }
       });
-      let draggedBorder = 0;
+      let draggedBorder: number | null = null;
       // pointer-only: Previous/Next pick the interval and the Border slider moves its border.
       this.plot.onDrag((x, _y, start) => {
         if (start) {
-          draggedBorder = model.edges.value.findIndex(
-            (edge, i) => i > 0 && i < model.edges.value.length - 1 && Math.abs(edge - x) < 0.012 * this.xSpan,
-          );
+          draggedBorder = model.borderNear(x, BORDER_GRAB_FRACTION * this.xSpan);
           const interval = model.edges.value.findIndex((edge) => edge > x) - 1;
           model.select(
-            draggedBorder > 0
+            draggedBorder !== null
               ? draggedBorder - 1
               : interval < 0 && x > (model.edges.value[0] ?? 0)
                 ? model.edges.value.length - 2
                 : interval,
           );
-        } else if (draggedBorder > 0) {
+        } else if (draggedBorder !== null) {
           model.moveBorder(draggedBorder, x);
         }
       });
       const current = computed([...dependencies], () => {
-        const value = estimate(model.method.value);
-        return `${ruleName(model.method.value)}  ${format(value, 6)}   ·   ${strings.errorStringProperty.value} ${format(Math.abs(value - model.exact), 6)}`;
+        const method = model.method.value;
+        return `${ruleName(method)}  ${format(model.estimate(method), 6)}   ·   ${strings.errorStringProperty.value} ${formatError(errorOf(method))}`;
       });
       const currentLine = text(current, 15, 290, true);
       model.method.link((method) => {
@@ -313,12 +370,14 @@ export class RiemannSumBuilderView extends LessonView {
       model.method.link((method) => {
         reroll.visible = method === "random";
       });
+      const editRow = row(prev, next, split, merge);
+      editRow.maxWidth = CONTROL_WIDTH;
       controls.push(
-        countSlider,
+        countControls,
         reroll,
         checkbox(model.absolute, strings.totalAreaStringProperty, 270, buildA11y.helpText.totalAreaStringProperty),
         text(selected, 15),
-        row(prev, next, split, merge),
+        editRow,
         borderSlider,
       );
       const pieces = computed([...dependencies, strings.piecesStringProperty], () => {
@@ -367,15 +426,21 @@ export class RiemannSumBuilderView extends LessonView {
           strings.gateExactStringProperty,
         ),
       );
-      const predictionButtons = sumComparisons.map((choice) =>
-        button(
+      const predictionButtons = sumComparisons.map((choice) => {
+        const choose = button(
           strings[`${choice === "exact" ? "exactly" : choice}StringProperty`],
-          () => model.prediction.commit(choice),
+          () => {
+            model.predict(choice);
+            choose.addAccessibleResponse(feedback.value);
+          },
           buildA11y.helpText.predictionStringProperty,
-        ),
-      );
+        );
+        return choose;
+      });
       const predictionRow = row(text(strings.predictSumStringProperty, 14, 130, true), ...predictionButtons);
       const feedbackText = richText(feedback, 14, this.notesWidth, true, true);
+      feedbackText.tagName = "p";
+      feedbackText.innerContent = feedback;
       predictFirst.link((gated) => {
         predictionRow.visible = gated;
         feedbackText.visible = gated;
@@ -386,6 +451,7 @@ export class RiemannSumBuilderView extends LessonView {
         strings.doubleStringProperty,
         () => {
           model.power.value = Math.min(maximumPower, model.power.value + 1);
+          double.addAccessibleResponse(refinedResponse());
         },
         convergenceA11y.helpText.doubleStringProperty,
       );
@@ -393,6 +459,7 @@ export class RiemannSumBuilderView extends LessonView {
         strings.halveStringProperty,
         () => {
           model.power.value = Math.max(0, model.power.value - 1);
+          halve.addAccessibleResponse(refinedResponse());
         },
         convergenceA11y.helpText.halveStringProperty,
       );
@@ -416,18 +483,37 @@ export class RiemannSumBuilderView extends LessonView {
         text(exact, 16, 290, true),
         ...estimates,
       );
-      notes = [richText(strings.errorNoteStringProperty, 15, this.notesWidth, false, true)];
+      // A rule with no error has no place on a logarithmic axis, so name it instead.
+      const exactHere = computed([...dependencies, strings.exactHereStringProperty], () => {
+        const rules = convergenceMethods.filter((method) => errorOf(method) === 0).map(ruleName);
+        return rules.length === 0
+          ? ""
+          : StringUtils.fillIn(strings.exactHereStringProperty.value, {
+              count: format(model.partition.length - 1),
+              rules: rules.join(", "),
+            });
+      });
+      notes = [
+        richText(strings.errorNoteStringProperty, 15, this.notesWidth, false, true),
+        richText(exactHere, 15, this.notesWidth, true, true),
+      ];
     }
 
-    this.finish(column(...controls), column(...notes), () => model.reset());
+    const controlColumn = column(...controls);
+    if (build) {
+      controlColumn.spacing = BUILD_CONTROL_SPACING;
+    }
+    this.finish(controlColumn, column(...notes), () => model.reset());
 
     if (build) {
+      const ruleResponse = () => ruleSum(model.method.value);
       this.boundHandles = ([0, 1] as const).map((side) =>
         this.plot.handle({
           fill: Colors.quaternaryColorProperty,
           cursor: "ew-resize",
           drag: (x) => model.moveBound(side, this.plot.modelX(x)),
           readout: () => `${side === 0 ? "a" : "b"} = ${format(model.interval.value[side], 3)}`,
+          response: () => `${side === 0 ? "a" : "b"} = ${format(model.interval.value[side], 3)}. ${ruleResponse()}.`,
           keyboard: {
             name: side === 0 ? strings.boundAStringProperty : strings.boundBStringProperty,
             helpText: side === 0 ? buildA11y.helpText.boundAStringProperty : buildA11y.helpText.boundBStringProperty,
@@ -450,6 +536,7 @@ export class RiemannSumBuilderView extends LessonView {
           },
           drag: (_x, y) => model.moveKnot(index, dragSign * this.plot.modelY(y)),
           readout: () => `f(${format(x)}) = ${format(model.knots.value[index] ?? 0)}`,
+          response: () => `f(${format(x)}) = ${format(model.knots.value[index] ?? 0)}. ${ruleResponse()}.`,
           keyboard: {
             name: computed(
               [strings.curvePointStringProperty],
@@ -485,6 +572,7 @@ export class RiemannSumBuilderView extends LessonView {
           this.drawConvergence(model, predictFirst.value);
         },
         readout: () => `n = ${format(2 ** model.power.value)}`,
+        response: refinedResponse,
       });
     }
 
@@ -518,6 +606,8 @@ export class RiemannSumBuilderView extends LessonView {
           : "";
       },
     );
+    // RichText, which can wrap, reads a bare "<" as the start of a tag. Keep the tolerance beside it.
+    const promptMarkup = computed([prompt], () => prompt.value.replaceAll("< ", "&lt;\u00a0"));
     const verdict = computed(
       [model.verdict, strings.correctStringProperty, strings.tooFewStringProperty, strings.tooManyStringProperty],
       () => (model.verdict.value ? strings[`${model.verdict.value}StringProperty`].value : ""),
@@ -541,7 +631,7 @@ export class RiemannSumBuilderView extends LessonView {
     model.challenge.link((challenge) => {
       check.enabled = challenge !== null;
     });
-    const promptText = text(prompt, 14);
+    const promptText = richText(promptMarkup, 14, CONTROL_WIDTH, false, true);
     promptText.tagName = "p";
     promptText.innerContent = prompt;
     const verdictText = text(verdict, 15, 298, true);
@@ -573,6 +663,7 @@ export class RiemannSumBuilderView extends LessonView {
           start: () => model.select(border - 1),
           drag: (x) => model.moveBorder(border, plot.modelX(x)),
           readout: () => `x = ${format(model.edges.value[border] ?? 0)}`,
+          response: () => `x = ${format(model.edges.value[border] ?? 0)}`,
         }),
       );
     }
@@ -645,11 +736,13 @@ export class RiemannSumBuilderView extends LessonView {
       ymax = Math.max(knotRange.max, ymax) + 0.2;
     } else {
       const span = Math.max(0.5, ymax - ymin);
-      ymin -= span * 0.1;
+      // Deep enough below the axis to keep the grips off the tick labels.
+      ymin -= span * 0.14;
       ymax += span * 0.1;
     }
-    this.xSpan = high - low + 2 * pad;
-    plot.setDomain([low - pad, high + pad, ymin, ymax], "x", model.absolute.value ? "|f(x)|" : "f(x)");
+    const leftPad = (high - low) * BUILD_LEFT_PAD;
+    this.xSpan = high - low + leftPad + pad;
+    plot.setDomain([low - leftPad, high + pad, ymin, ymax], "x", model.absolute.value ? "|f(x)|" : "f(x)");
     plot.clear();
     const [a, b] = model.interval.value;
     edges.slice(1).forEach((right, i) => {
@@ -693,7 +786,7 @@ export class RiemannSumBuilderView extends LessonView {
     for (const bound of [a, b]) {
       plot.line(
         [
-          [bound, ymin],
+          [bound, plot.modelY(plot.heightInPixels - TICK_LABEL_HEIGHT)],
           [bound, ymax],
         ],
         Colors.quaternaryColorProperty,
@@ -725,7 +818,7 @@ export class RiemannSumBuilderView extends LessonView {
     const [a, b] = model.interval.value;
     // log₁₀ of each rule's error at n = 2^k, floored at roundoff.
     const logError = (method: Method, k: number) =>
-      Math.log10(Math.max(ERROR_FLOOR, Math.abs(sum(f, method, uniform(2 ** k, a, b)) - exact)));
+      Math.log10(Math.max(ERROR_FLOOR, Math.abs(signedError(sum(f, method, uniform(2 ** k, a, b)), exact))));
     const curves = convergenceMethods.map((method) =>
       Array.from({ length: maximumPower + 1 }, (_, k): Point => [k, logError(method, k)]),
     );
@@ -741,12 +834,12 @@ export class RiemannSumBuilderView extends LessonView {
     const ymax = Math.ceil(Math.max(...values)) + 0.6;
     const yTicks = niceTicks(ymin, ymax, 6).filter((value) => Number.isInteger(value));
     plot.setDomain(
-      [-0.3, maximumPower + 0.3, ymin, ymax],
+      [-CONVERGENCE_LEFT_PAD, maximumPower + 0.3, ymin, ymax],
       strings.countStringProperty,
       strings.errorStringProperty,
       Array.from({ length: maximumPower + 1 }, (_, k) => k),
       yTicks,
-      { x: (k) => format(2 ** k), y: (k) => `10<sup>${format(k, 0)}</sup>`, axes: false },
+      { x: (k) => format(2 ** k), y: (k) => `10<sup>${format(k, 0)}</sup>`, axes: false, yTitleLeft: 66 },
     );
     plot.clear();
     const power = model.power.value;
@@ -755,7 +848,7 @@ export class RiemannSumBuilderView extends LessonView {
     this.powerHandle?.place(this.powerDragX ?? plot.plotX(power), plot.plotY(top));
     plot.line(
       [
-        [power, ymin],
+        [power, plot.modelY(plot.heightInPixels - TICK_LABEL_HEIGHT)],
         [power, top],
       ],
       Colors.textColorProperty,

@@ -57,6 +57,12 @@ export const MINIMUM_INTERVAL = 0.2;
 /** Dragged bounds snap to multiples of this. */
 export const BOUND_STEP = 0.05;
 
+/**
+ * A sum this close to the integral, relative to their size (at least 1), differs from it only by
+ * floating-point rounding, so it counts as exact.
+ */
+export const ROUNDOFF = 1e-13;
+
 /** Convergence screen: largest 2^k power shown. */
 export const maximumPower = 7;
 
@@ -85,6 +91,7 @@ RiemannSumBuilderNamespace.register("RiemannSumBuilderConstants", {
   MINIMUM_WIDTH,
   MINIMUM_INTERVAL,
   BOUND_STEP,
+  ROUNDOFF,
   maximumPower,
   maximumCount,
   knotXs,

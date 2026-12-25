@@ -14,6 +14,7 @@
     "merge": "Fusionner",
     "previous": "Précédent",
     "next": "Suivant",
+    "equalWidths": "Largeurs égales",
     "border": "Déplacer la frontière choisie",
     "selection": "Sous-intervalle choisi",
     "count": "Sous-intervalles",
@@ -22,11 +23,22 @@
     "exact": "Intégrale algébrique exacte",
     "error": "Erreur absolue",
     "errorNote": "Les deux axes sont logarithmiques. Une règle dont l’erreur suit une droite de pente −p réduit son erreur comme 1/n<sup>p</sup> : ordre p. Doubler n divise alors l’erreur par 2<sup>p</sup>.",
+    "exactHere": "Erreur nulle avec n = {{count}}, donc absente du graphe : {{rules}}.",
     "customFunction": "Votre courbe (faites glisser les points)",
+    "functionNames": {
+      "square": "x au carré",
+      "line": "x moins 1",
+      "arch": "2 x moins x au carré",
+      "sine": "sinus x",
+      "exp": "e puissance x",
+      "reciprocal": "1 sur x",
+      "root": "racine carrée de x",
+      "cubic": "x au cube moins 3 x"
+    },
     "curvePoint": "Point de la courbe en x =",
     "newChallenge": "Nouveau défi",
     "check": "Vérifier",
-    "challengePrompt": "Moins de sous-intervalles pour une erreur {{method}} < {{tolerance}} ?",
+    "challengePrompt": "Le plus petit nombre de sous-intervalles pour une erreur {{method}} < {{tolerance}} ?",
     "correct": "Correct : c’est le minimum.",
     "tooFew": "Pas encore : l’erreur est encore trop grande.",
     "tooMany": "Ça marche, mais moins suffirait.",
@@ -47,11 +59,13 @@
     "over": "Trop grande",
     "exactly": "Exacte",
     "under": "Trop petite",
-    "predictRight": "Exact.",
+    "predictRight": "Correct.",
     "predictWrong": "Pas tout à fait.",
-    "overAnswer": "{{rule}} donne {{value}}, au-dessus de l’intégrale {{exact}}.",
-    "underAnswer": "{{rule}} donne {{value}}, sous l’intégrale {{exact}}.",
-    "exactAnswer": "{{rule}} donne {{value}}, exactement l’intégrale.",
+    "overAnswer": "Avec n = {{count}}, {{rule}} a donné {{value}}, au-dessus de l’intégrale {{exact}}.",
+    "underAnswer": "Avec n = {{count}}, {{rule}} a donné {{value}}, sous l’intégrale {{exact}}.",
+    "exactAnswer": "Avec n = {{count}}, {{rule}} a donné {{value}}, exactement l’intégrale.",
+    "overByAnswer": "Avec n = {{count}}, {{rule}} a donné {{value}}, soit {{difference}} de plus que l’intégrale.",
+    "underByAnswer": "Avec n = {{count}}, {{rule}} a donné {{value}}, soit {{difference}} de moins que l’intégrale.",
     "gateExact": "Prédisez d’abord : cette somme sera-t-elle trop grande, exacte ou trop petite ? L’intégrale exacte et les erreurs apparaissent après votre réponse."
   },
   "a11y": {
@@ -65,6 +79,7 @@
         "function": "Choisissez un intégrande dans la bibliothèque, ou sélectionnez Votre courbe pour modeler une spline cubique à l’aide de cinq points déplaçables.",
         "rule": "Choisissez la règle d’approximation (Gauche, Droite, Milieu, Aléatoire, Trapèze, Simpson, Supérieure ou Inférieure) appliquée sur chaque sous-intervalle.",
         "count": "Fixez le nombre de sous-intervalles égaux dans la partition uniforme de [a, b].",
+        "equalWidths": "Redonnez la même largeur à tous les sous-intervalles sans changer leur nombre.",
         "newSamples": "Tirez de nouveaux points d’échantillonnage aléatoires dans chaque sous-intervalle sans modifier la partition.",
         "totalArea": "Sommez |f(x)| au lieu de f(x), en comptant positivement l’aire située sous l’axe des abscisses.",
         "split": "Divisez le sous-intervalle sélectionné en son milieu pour affiner localement la partition.",
@@ -87,7 +102,8 @@
         "double": "Doublez le nombre de sous-intervalles n pour comparer la vitesse de décroissance de l’erreur de chaque règle.",
         "newChallenge": "Lancez un défi du plus petit nombre de sous-intervalles avec une règle et une tolérance d’erreur imposées.",
         "check": "Vérifiez si le nombre actuel de sous-intervalles est la plus petite puissance de deux respectant la tolérance d’erreur."
-      }
+      },
+      "refinedResponse": "n = {{count}}. Erreurs absolues : {{errors}}."
     }
   },
   "preferences": {

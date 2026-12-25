@@ -11,7 +11,7 @@ exact integrals behind a student prediction. Formulas, rules and defaults are in
 | `src/build/` | Build | `BuildModel` (`RiemannSumBuilderModel("build")`) | `BuildScreenView` → `RiemannSumBuilderView` |
 | `src/convergence/` | Convergence | `ConvergenceModel` (`RiemannSumBuilderModel("convergence")`) | `ConvergenceScreenView` → `RiemannSumBuilderView` |
 
-- `src/common/model/RiemannSumBuilderModel.ts`: integrand `library` (formula markup, spoken name,
+- `src/common/model/RiemannSumBuilderModel.ts`: integrand `library` (formula markup,
   `f`, `F`, `extrema`, `bounds`, `view`), tridiagonal natural cubic spline (`curvatures`, `spline`,
   `splineExtrema`, `splineAntiderivative`), summation rules (`sample`, `sum`, `uniform`,
   `absoluteIntegral`), challenge solver (`neededPower`), `Prediction` and progressive `reached`
@@ -35,7 +35,10 @@ exact integrals behind a student prediction. Formulas, rules and defaults are in
   Convergence.** Build hides the exact integral, error and comparison rule readouts (on screen and
   in the PDOM, including the screen summary) until the student predicts `over` / `exact` / `under`;
   changing `integrand`, `method`, `interval`, `absolute`, `knots` or `fractions` re-arms the
-  prediction, while changing `n` or moving interior borders leaves it open. Convergence tracks
+  prediction, while changing `n` or moving interior borders leaves it open.
+  The model's `judged` snapshot keeps the `n`, sum and integral the prediction was judged against,
+  and the feedback quotes those, because the live sum and even the right answer change with `n`.
+  Convergence tracks
   `reached` (the largest `k` visited since the function changed) so error curves are revealed step
   by step rather than giving away the asymptotic slope at `k = 0`.
 - **Re-entrancy guards on bidirectional Build sliders.** `countProperty` and the normalized
@@ -70,8 +73,10 @@ Example: `?rule=midpoint&predictFirst=false`.
 ## Accessibility
 
 - `RiemannSumBuilderScreenSummaryContent` announces the integrand, `[a, b]`, active rule, partition
-  size and (once unlocked) exact integral and error; `GatedNode` holds gated values out of both
-  PDOM and summary before commitment.
+  size, the rule's sum and (once unlocked) exact integral and error; `GatedNode` holds gated values out of both
+  PDOM and summary before commitment. Spoken function names are strings (`lesson.functionNames`).
+- Announced: the feedback after every prediction, the new `n` and errors after Halve and Double, and
+  a dragged handle's value once it has rested for 500 ms (`HandleOptions.response`).
 - Keyboard paths: `a`, `b` bound handles (`0.25`, Shift `0.05`), custom spline knots (`0.2`, Shift
   `0.05`), fractional Border slider with Previous/Next subinterval buttons on Build; Halve/Double
   and Check/New challenge (with `addAccessibleResponse` prompts and verdicts) on Convergence.
@@ -80,7 +85,8 @@ Example: `?rule=midpoint&predictFirst=false`.
 
 - `tests/partition.test.ts` — all 8 rules, persistent random fractions and rerolling, library and
   spline antiderivatives against Simpson, exact Darboux bracketing across peaks and `|f|` cusps,
-  `absoluteIntegral`, border-order invariants under bound rescaling, `Prediction` gating and
+  `absoluteIntegral`, border-order invariants under bound rescaling, the `judged`
+  snapshot, `reached`, first-order Convergence intervals, `borderNear`, π snapping and
   `neededPower` challenges.
 - `tests/prediction.test.ts` — shared `Prediction` commit, snapshot grading, re-arming and
   disposal.
@@ -90,3 +96,5 @@ Example: `?rule=midpoint&predictFirst=false`.
   `ConvergenceModel`.
 - `tests/browser/build-border.spec.ts` (`npm run test:browser`) — Playwright test of the normalized
   border slider's keyboard path.
+- `tests/browser/feedback.spec.ts` — announcements, feedback after `n` changes, spoken values,
+  pointer picking and dragging on the graph, and the rule bar's width in each language.
